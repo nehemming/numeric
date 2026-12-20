@@ -144,7 +144,10 @@ jobs:
   # The general code on the processors that have nothing else: 32-bit ones,
   # where Go multiplies and divides 64-bit numbers in software, and a
   # big-endian one. 386 runs directly on the runner and the rest under
-  # emulation, which is slow, so those run the tests in short mode.
+  # emulation, which is slow, so those run the tests in short mode: every
+  # fixed case, and a tenth of the generated ones, whose time goes on the
+  # math/big oracles and not on this package. The full size runs on the
+  # processors the jobs above have natively.
   architectures:
     name: limbs on ${{ matrix.arch }}
     runs-on: ubuntu-latest
@@ -187,17 +190,12 @@ jobs:
             *) echo "store_limbs.go is not built here"; exit 1 ;;
           esac
 
-      # Emulation is many times slower than the processor it runs on, and by
-      # an amount that varies from one runner to the next: the same tests have
-      # taken five minutes and more than ten. The limit is set well above Go's
-      # default of ten minutes so that a slow runner is not reported as a
-      # failing test.
       - name: Run tests
-        run: go test -timeout 30m ${{ matrix.flags }} ./...
+        run: go test ${{ matrix.flags }} ./...
 
       - name: Run the protocol buffer module's tests
         working-directory: encoding/nproto
-        run: go test -timeout 30m ${{ matrix.flags }} ./...
+        run: go test ${{ matrix.flags }} ./...
 
   # The oldest Go the module supports, which go.mod names, on both storages.
   oldest-go:

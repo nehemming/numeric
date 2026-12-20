@@ -27,21 +27,29 @@ func envInt(name string, otherwise int) int {
 	return otherwise
 }
 
-// raceDivisor is how far the generated tests are cut down under the race
-// detector. They run on one goroutine, where the detector has nothing to
-// find, and it makes the math/big oracles several times slower. The tests
-// that do use goroutines are not sized by soak.
-const raceDivisor = 10
+// quickDivisor is how far the generated tests are cut down at their short
+// size. A normal run checks each operation against its math/big oracle on
+// tens of thousands of generated operands; the short size keeps a tenth.
+const quickDivisor = 10
 
-// quick reports whether the generated tests run at their short size: when
-// asked to with -short, and under the race detector, for the reason above.
+// quick reports whether the generated tests run at their short size. There
+// are two reasons to:
+//
+//   - -short, which CI passes on the processors it can only emulate. Nearly
+//     all the time there goes on the oracle's big rationals, not on this
+//     package, and emulation makes them many times slower. Those runs are to
+//     show that the code behaves the same on another processor, which the
+//     short size does; the full size runs on the processors CI has natively.
+//   - the race detector. The generated tests run on one goroutine, where it
+//     has nothing to find, and it too makes the oracles several times slower.
+//     The tests that do use goroutines are not sized by soak.
 func quick() bool { return testing.Short() || raceEnabled }
 
 // soak returns the number of generated cases to run in place of n.
 func soak(n int) int {
 	n *= soakFactor
-	if raceEnabled {
-		n = max(n/raceDivisor, 1)
+	if quick() {
+		n = max(n/quickDivisor, 1)
 	}
 	return n
 }
