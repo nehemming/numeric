@@ -1,114 +1,125 @@
-// Package nsql provides numeric types that implement the database/sql Scanner and Valuer
-// interfaces, allowing safe and consistent handling of numeric values with SQL databases.
-//
-// The package defines four primary types:
-//
-//   - NumericVal:
-//     A non-null numeric value for NUMERIC/DECIMAL SQL columns. NaN, underflow, and overflow
-//     are treated as errors and cause Scan/Value to fail.
-//
-//   - NumericStr:
-//     A numeric value represented as a string (for TEXT/CHAR columns). NaN, underflow, and
-//     overflow are permitted and encoded using the numeric package’s string format.
-//
-//   - NullNumericVal:
-//     A nullable numeric value for NUMERIC/DECIMAL columns.
-// 	   NaN and underflow are interpreted as SQL NULLs.
-//     However scanned values  must be within the valid Numeric range or an error is returned.
-// 	   Supports JSON null marshalling. The Valid field indicates
-//     whether a non-null value is present.
-//
-//   - NullNumericStr:
-//     A nullable numeric-as-string value for TEXT/CHAR columns. Accepts and encodes NaN,
-//     underflow, and overflow using string representation.
-// 	   NaN and underflow are interpreted as SQL NULLs.
-//     However scanned values  must be within the valid Numeric range or an error is returned.
-// 	   Supports JSON null handling and uses the Valid field to indicate presence.
-//
-// All types are based on github.com/nehemming/numeric for accurate and consistent numeric
-// operations, formatting, and validation.
-
 package nsql
 
 import (
+	"database/sql"
 	"database/sql/driver"
-	"errors"
+	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
-	"unsafe"
+	"io"
 
 	"github.com/nehemming/numeric"
 )
 
-var (
-	// ErrCannotCoerceScannedType is returned when a scanned value cannot be coerced into the expected type.
-	ErrCannotCoerceScannedType = errors.New("cannot convert scanned value into type")
-
-	// ErrIsUnderOverNaN is returned when a value cannot be converted to a valid storage type.
-	ErrIsUnderOverNaN = errors.New("cannot convert value (NaN/Overflow/Underflow) to storage type")
-)
-
 type (
-	// NumericVal is a numeric value that can be stored in a database Numeric type
-	// The value treats NaN, underflows and overflows as errors.
+	// NumericVal is a numeric.Numeric for a NOT NULL NUMERIC or DECIMAL
+	// column. Such a column holds plain numbers only, so Scan and Value both
+	// fail for a value that is NaN, overflowed or inexact.
 	NumericVal struct {
 		numeric.Numeric
 	}
 
-	// NumericStr is a numeric value that can be stored in a database Text/Char type.
-	// Underflows, Overflows and NaN are encoded using the numeric String format.
-	// A Null value read from the database wil be mapped to a NaN value.
+	// NumericStr is a numeric.Numeric for a text column. NaN, overflow and
+	// inexact values are stored in the numeric text form, and NULL is read as
+	// NaN.
 	NumericStr struct {
 		numeric.Numeric
 	}
 
-	// NullNumericVal is a numeric value that can be stored in a database Numeric type
-	// The value treats NaN, underflows and overflows as Null.
+	// NullNumericVal is a nullable numeric.Numeric for a NUMERIC or DECIMAL
+	// column. Only an invalid value is NULL. Scan and Value fail for a value
+	// that is NaN, overflowed or inexact: a number that cannot be stored is
+	// an error, never a silent NULL.
+	//
+	// The zero value is invalid, and so NULL. The methods of the embedded
+	// Numeric act on the number alone and take no account of Valid: IsZero
+	// in particular, so the json "omitzero" option omits a valid zero. The
+	// encoding methods are defined on this type so that Valid survives them.
 	NullNumericVal struct {
 		numeric.Numeric
-		Valid bool
+
+		Valid bool // Valid is true if the value is not NULL
 	}
 
-	// NullNumericStr is a numeric value that can be stored in a database nullable Text/Char type.
-	// Underflows, Overflows and NaN are encoded using the numeric String format.
-	// Null needs to be explicably set.
+	// NullNumericStr is a nullable numeric.Numeric for a text column. NaN,
+	// overflow and inexact values are stored in the numeric text form; only
+	// an invalid value is stored as NULL.
+	//
+	// The zero value is invalid, and so NULL. The methods of the embedded
+	// Numeric act on the number alone and take no account of Valid: IsZero
+	// in particular, so the json "omitzero" option omits a valid zero. The
+	// encoding methods are defined on this type so that Valid survives them.
 	NullNumericStr struct {
 		numeric.Numeric
-		Valid bool
+
+		Valid bool // Valid is true if the value is not NULL
 	}
 )
 
-func (nv *NumericVal) Scan(value any) error {
+var (
+	_ sql.Scanner      = (*NumericVal)(nil)
+	_ sql.Scanner      = (*NumericStr)(nil)
+	_ sql.Scanner      = (*NullNumericVal)(nil)
+	_ sql.Scanner      = (*NullNumericStr)(nil)
+	_ driver.Valuer    = NumericVal{}
+	_ driver.Valuer    = NumericStr{}
+	_ driver.Valuer    = NullNumericVal{}
+	_ driver.Valuer    = NullNumericStr{}
+	_ json.Marshaler   = NullNumericVal{}
+	_ json.Marshaler   = NullNumericStr{}
+	_ json.Unmarshaler = (*NullNumericVal)(nil)
+	_ json.Unmarshaler = (*NullNumericStr)(nil)
+	_ fmt.Formatter    = NullNumericVal{}
+	_ fmt.Formatter    = NullNumericStr{}
+)
+
+// scanNumeric converts a non-NULL value handed over by a database driver.
+// Integers and floats outside the range of the type are errors rather than
+// overflows, since a column value that does not fit is never what was meant.
+// Byte slices are parsed in place and not retained, as Scan requires.
+//
+// plain is set for a numeric column, where text must be a plain number too:
+// one that is NaN, out of range or has more decimals than the type holds is
+// an error, as the same value arriving as an integer or float would be.
+func scanNumeric(value any, into string, plain bool) (num numeric.Numeric, err error) {
+	defer func() {
+		if err == nil && plain && num.IsUnderOverNaN() {
+			num, err = numeric.NaN(), fmt.Errorf("%w: scanned %s into %s", ErrIsUnderOverNaN, num, into)
+		}
+	}()
 	switch v := value.(type) {
 	case int64:
 		if err := numeric.ValidateIntRange(v); err != nil {
-			return fmt.Errorf("%w: %d", err, v)
+			return numeric.NaN(), err
 		}
-		nv.Numeric = numeric.FromInt(v)
+		return numeric.FromInt(v), nil
 	case float64:
 		if err := numeric.ValidateFloatRange(v); err != nil {
-			return fmt.Errorf("%w: %f", err, v)
+			return numeric.NaN(), err
 		}
-		nv.Numeric = numeric.FromFloat64(v)
+		return numeric.FromFloat64(v), nil
 	case []byte:
-		s := unsafe.String(unsafe.SliceData(v), len(v))
-		num, err := numeric.FromString(s)
-		if err != nil {
-			return err
-		}
-		nv.Numeric = num
+		return numeric.FromBytes(v)
 	case string:
-		num, err := numeric.FromString(v)
-		if err != nil {
-			return err
-		}
-		nv.Numeric = num
-	default:
-		return fmt.Errorf("%w: %T into NumericVal", ErrCannotCoerceScannedType, value)
+		return numeric.FromString(v)
 	}
+	return numeric.NaN(), fmt.Errorf("%w: %T into %s", ErrCannotCoerceScannedType, value, into)
+}
 
+// Scan implements sql.Scanner. NULL is an error, and so is a value that is
+// NaN, out of range or too precise to hold exactly. On error the receiver is
+// left unchanged.
+func (nv *NumericVal) Scan(value any) error {
+	num, err := scanNumeric(value, "NumericVal", true)
+	if err != nil {
+		return err
+	}
+	nv.Numeric = num
 	return nil
 }
 
+// Value implements driver.Valuer. It returns ErrIsUnderOverNaN if the number
+// is NaN, has overflowed or is inexact.
 func (nv NumericVal) Value() (driver.Value, error) {
 	if nv.IsUnderOverNaN() {
 		return nil, ErrIsUnderOverNaN
@@ -116,146 +127,81 @@ func (nv NumericVal) Value() (driver.Value, error) {
 	return nv.String(), nil
 }
 
+// Scan implements sql.Scanner. NULL is read as NaN. On error the receiver is
+// left unchanged.
 func (ns *NumericStr) Scan(value any) error {
-	switch v := value.(type) {
-	case nil:
+	if value == nil {
 		ns.Numeric = numeric.NaN()
-	case int64:
-		if err := numeric.ValidateIntRange(v); err != nil {
-			return fmt.Errorf("%w: %d", err, v)
-		}
-		ns.Numeric = numeric.FromInt(v)
-	case float64:
-		if err := numeric.ValidateFloatRange(v); err != nil {
-			return fmt.Errorf("%w: %f", err, v)
-		}
-		ns.Numeric = numeric.FromFloat64(v)
-	case []byte:
-		s := unsafe.String(unsafe.SliceData(v), len(v))
-		num, err := numeric.FromString(s)
-		if err != nil {
-			return err
-		}
-		ns.Numeric = num
-	case string:
-		num, err := numeric.FromString(v)
-		if err != nil {
-			return err
-		}
-		ns.Numeric = num
-	default:
-		return fmt.Errorf("%w: %T into NumericStr", ErrCannotCoerceScannedType, value)
+		return nil
 	}
+	num, err := scanNumeric(value, "NumericStr", false)
+	if err != nil {
+		return err
+	}
+	ns.Numeric = num
 	return nil
 }
 
+// Value implements driver.Valuer. Every value, including NaN, is written as
+// its numeric text form.
 func (ns NumericStr) Value() (driver.Value, error) {
 	return ns.String(), nil
 }
 
+// Scan implements sql.Scanner. NULL leaves the receiver invalid and holding
+// NaN. A value that is NaN, out of range or too precise to hold exactly is an
+// error. On error the receiver is left unchanged.
 func (nv *NullNumericVal) Scan(value any) error {
 	if value == nil {
-		nv.Numeric = numeric.NaN()
-		nv.Valid = false
+		nv.Numeric, nv.Valid = numeric.NaN(), false
 		return nil
 	}
-
-	var num numeric.Numeric
-	switch v := value.(type) {
-	case int64:
-		if err := numeric.ValidateIntRange(v); err != nil {
-			return fmt.Errorf("%w: %d", err, v)
-		}
-		num = numeric.FromInt(v)
-	case float64:
-		if err := numeric.ValidateFloatRange(v); err != nil {
-			return fmt.Errorf("%w: %f", err, v)
-		}
-		num = numeric.FromFloat64(v)
-	case []byte:
-		s := unsafe.String(unsafe.SliceData(v), len(v))
-		n, err := numeric.FromString(s)
-		if err != nil {
-			return err
-		}
-		num = n
-	case string:
-		n, err := numeric.FromString(v)
-		if err != nil {
-			return err
-		}
-		num = n
-	default:
-		return fmt.Errorf("%w: %T into NullNumericVal", ErrCannotCoerceScannedType, value)
+	num, err := scanNumeric(value, "NullNumericVal", true)
+	if err != nil {
+		return err
 	}
-
-	if num.IsUnderOverNaN() {
-		nv.Numeric = numeric.NaN()
-		nv.Valid = false
-	} else {
-		nv.Numeric = num
-		nv.Valid = true
-	}
+	nv.Numeric, nv.Valid = num, true
 	return nil
 }
 
+// Value implements driver.Valuer. An invalid value is written as NULL. It
+// returns ErrIsUnderOverNaN if a valid number is NaN, has overflowed or is
+// inexact.
 func (nv NullNumericVal) Value() (driver.Value, error) {
-	if !nv.Valid || nv.IsNaN() || nv.HasOverflow() || nv.HasUnderflow() {
-		return nil, nil
+	switch {
+	case !nv.Valid:
+		return nil, nil //nolint:nilnil // a nil driver.Value with no error is how database/sql spells NULL
+	case nv.IsUnderOverNaN():
+		return nil, ErrIsUnderOverNaN
 	}
-	return nv.String(), nil
+	return nv.Numeric.String(), nil
 }
 
+// Scan implements sql.Scanner. NULL leaves the receiver invalid and holding
+// NaN. On error the receiver is left unchanged.
 func (ns *NullNumericStr) Scan(value any) error {
 	if value == nil {
-		ns.Numeric = numeric.NaN()
-		ns.Valid = false
+		ns.Numeric, ns.Valid = numeric.NaN(), false
 		return nil
 	}
-
-	var num numeric.Numeric
-	switch v := value.(type) {
-	case int64:
-		if err := numeric.ValidateIntRange(v); err != nil {
-			return fmt.Errorf("%w: %d", err, v)
-		} else {
-			num = numeric.FromInt(v)
-		}
-	case float64:
-		if err := numeric.ValidateFloatRange(v); err != nil {
-			return fmt.Errorf("%w: %f", err, v)
-		} else {
-			num = numeric.FromFloat64(v)
-		}
-	case []byte:
-		s := unsafe.String(unsafe.SliceData(v), len(v))
-		n, err := numeric.FromString(s)
-		if err != nil {
-			return err
-		}
-		num = n
-	case string:
-		n, err := numeric.FromString(v)
-		if err != nil {
-			return err
-		}
-		num = n
-	default:
-		return fmt.Errorf("%w: %T into NullNumericStr", ErrCannotCoerceScannedType, value)
+	num, err := scanNumeric(value, "NullNumericStr", false)
+	if err != nil {
+		return err
 	}
-
-	ns.Numeric = num
-	ns.Valid = true
+	ns.Numeric, ns.Valid = num, true
 	return nil
 }
 
+// Value implements driver.Valuer. An invalid value is written as NULL and
+// everything else as its numeric text form.
 func (ns NullNumericStr) Value() (driver.Value, error) {
 	if !ns.Valid {
-		return nil, nil
+		return nil, nil //nolint:nilnil // a nil driver.Value with no error is how database/sql spells NULL
 	}
-	return ns.String(), nil
+	return ns.Numeric.String(), nil
 }
 
+// String returns the numeric text form, or "null" if the value is invalid.
 func (nv NullNumericVal) String() string {
 	if !nv.Valid {
 		return "null"
@@ -263,6 +209,7 @@ func (nv NullNumericVal) String() string {
 	return nv.Numeric.String()
 }
 
+// String returns the numeric text form, or "null" if the value is invalid.
 func (ns NullNumericStr) String() string {
 	if !ns.Valid {
 		return "null"
@@ -270,64 +217,206 @@ func (ns NullNumericStr) String() string {
 	return ns.Numeric.String()
 }
 
-// Format implements string formatting for NullNumericVal.
-func (n NullNumericVal) Format(f fmt.State, verb rune) {
-	if !n.Valid {
-		fmt.Fprint(f, "null")
+// Format implements fmt.Formatter. An invalid value prints as "null" under
+// every verb; otherwise the number is formatted as it would be on its own.
+func (nv NullNumericVal) Format(f fmt.State, verb rune) {
+	if !nv.Valid {
+		_, _ = io.WriteString(f, "null")
 		return
 	}
-	n.Numeric.Format(f, verb)
+	nv.Numeric.Format(f, verb)
 }
 
-// Format implements string formatting for NullNumericStr.
-func (n NullNumericStr) Format(f fmt.State, verb rune) {
-	if !n.Valid {
-		fmt.Fprint(f, "null")
+// Format implements fmt.Formatter. An invalid value prints as "null" under
+// every verb; otherwise the number is formatted as it would be on its own.
+func (ns NullNumericStr) Format(f fmt.State, verb rune) {
+	if !ns.Valid {
+		_, _ = io.WriteString(f, "null")
 		return
 	}
-	n.Numeric.Format(f, verb)
+	ns.Numeric.Format(f, verb)
 }
 
-// MarshalJSON for NullNumericVal
-func (n NullNumericVal) MarshalJSON() ([]byte, error) {
-	if !n.Valid {
+// MarshalJSONTo implements json.MarshalerTo of encoding/json/v2, which
+// encoding/json also prefers to MarshalJSON. An invalid value is JSON null.
+// It does not allocate.
+func (nv NullNumericVal) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if !nv.Valid {
+		return enc.WriteToken(jsontext.Null)
+	}
+	return nv.Numeric.MarshalJSONTo(enc)
+}
+
+// MarshalJSON implements json.Marshaler. An invalid value is JSON null.
+func (nv NullNumericVal) MarshalJSON() ([]byte, error) {
+	if !nv.Valid {
 		return []byte("null"), nil
 	}
-	return n.Numeric.MarshalJSON()
+	return nv.Numeric.MarshalJSON()
 }
 
-// UnmarshalJSON for NullNumericVal
-func (n *NullNumericVal) UnmarshalJSON(data []byte) error {
+// UnmarshalJSON implements json.Unmarshaler. JSON null leaves the receiver
+// invalid and holding NaN. Anything else is read as the number is, and is
+// valid even if it is NaN, overflowed or inexact: Value then refuses to store
+// it, which a NULL would not.
+func (nv *NullNumericVal) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
-		n.Numeric = numeric.NaN()
-		n.Valid = false
+		nv.Numeric, nv.Valid = numeric.NaN(), false
 		return nil
 	}
-	if err := n.Numeric.UnmarshalJSON(data); err != nil {
+	if err := nv.Numeric.UnmarshalJSON(data); err != nil {
 		return err
 	}
-	n.Valid = !n.Numeric.IsUnderOverNaN()
+	nv.Valid = true
 	return nil
 }
 
-// MarshalJSON for NullNumericStr
-func (n NullNumericStr) MarshalJSON() ([]byte, error) {
-	if !n.Valid {
-		return []byte("null"), nil
+// MarshalJSONTo implements json.MarshalerTo of encoding/json/v2, which
+// encoding/json also prefers to MarshalJSON. An invalid value is JSON null.
+// It does not allocate.
+func (ns NullNumericStr) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if !ns.Valid {
+		return enc.WriteToken(jsontext.Null)
 	}
-	return n.Numeric.MarshalJSON()
+	return ns.Numeric.MarshalJSONTo(enc)
 }
 
-// UnmarshalJSON for NullNumericStr
-func (n *NullNumericStr) UnmarshalJSON(data []byte) error {
+// MarshalJSON implements json.Marshaler. An invalid value is JSON null.
+func (ns NullNumericStr) MarshalJSON() ([]byte, error) {
+	if !ns.Valid {
+		return []byte("null"), nil
+	}
+	return ns.Numeric.MarshalJSON()
+}
+
+// UnmarshalJSON implements json.Unmarshaler. JSON null leaves the receiver
+// invalid.
+func (ns *NullNumericStr) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
-		n.Numeric = numeric.NaN()
-		n.Valid = false
+		ns.Numeric, ns.Valid = numeric.NaN(), false
 		return nil
 	}
-	if err := n.Numeric.UnmarshalJSON(data); err != nil {
+	if err := ns.Numeric.UnmarshalJSON(data); err != nil {
 		return err
 	}
-	n.Valid = true
+	ns.Valid = true
+	return nil
+}
+
+// The text and binary forms of the nullable types. An invalid value is empty
+// text, and a single zero byte in binary; anything else is the number's own
+// form. Without these the methods of the embedded number would be used, which
+// know nothing of Valid, and a value decoded from text, XML or gob would stay
+// invalid and be stored as NULL.
+
+// MarshalText implements encoding.TextMarshaler. An invalid value is empty.
+func (nv NullNumericVal) MarshalText() ([]byte, error) {
+	return nv.AppendText(nil)
+}
+
+// AppendText implements encoding.TextAppender. An invalid value appends
+// nothing.
+func (nv NullNumericVal) AppendText(b []byte) ([]byte, error) {
+	if !nv.Valid {
+		return b, nil
+	}
+	return nv.Numeric.AppendText(b)
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler. Empty text leaves the
+// receiver invalid and holding NaN. On error the receiver is left unchanged.
+func (nv *NullNumericVal) UnmarshalText(text []byte) error {
+	if len(text) == 0 {
+		nv.Numeric, nv.Valid = numeric.NaN(), false
+		return nil
+	}
+	if err := nv.Numeric.UnmarshalText(text); err != nil {
+		return err
+	}
+	nv.Valid = true
+	return nil
+}
+
+// MarshalBinary implements encoding.BinaryMarshaler. An invalid value is a
+// single zero byte.
+func (nv NullNumericVal) MarshalBinary() ([]byte, error) {
+	return nv.AppendBinary(nil)
+}
+
+// AppendBinary implements encoding.BinaryAppender.
+func (nv NullNumericVal) AppendBinary(b []byte) ([]byte, error) {
+	if !nv.Valid {
+		return append(b, nullBinary), nil
+	}
+	return nv.Numeric.AppendBinary(b)
+}
+
+// UnmarshalBinary implements encoding.BinaryUnmarshaler. On error the
+// receiver is left unchanged.
+func (nv *NullNumericVal) UnmarshalBinary(data []byte) error {
+	if len(data) == 1 && data[0] == nullBinary {
+		nv.Numeric, nv.Valid = numeric.NaN(), false
+		return nil
+	}
+	if err := nv.Numeric.UnmarshalBinary(data); err != nil {
+		return err
+	}
+	nv.Valid = true
+	return nil
+}
+
+// MarshalText implements encoding.TextMarshaler. An invalid value is empty.
+func (ns NullNumericStr) MarshalText() ([]byte, error) {
+	return ns.AppendText(nil)
+}
+
+// AppendText implements encoding.TextAppender. An invalid value appends
+// nothing.
+func (ns NullNumericStr) AppendText(b []byte) ([]byte, error) {
+	if !ns.Valid {
+		return b, nil
+	}
+	return ns.Numeric.AppendText(b)
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler. Empty text leaves the
+// receiver invalid and holding NaN. On error the receiver is left unchanged.
+func (ns *NullNumericStr) UnmarshalText(text []byte) error {
+	if len(text) == 0 {
+		ns.Numeric, ns.Valid = numeric.NaN(), false
+		return nil
+	}
+	if err := ns.Numeric.UnmarshalText(text); err != nil {
+		return err
+	}
+	ns.Valid = true
+	return nil
+}
+
+// MarshalBinary implements encoding.BinaryMarshaler. An invalid value is a
+// single zero byte.
+func (ns NullNumericStr) MarshalBinary() ([]byte, error) {
+	return ns.AppendBinary(nil)
+}
+
+// AppendBinary implements encoding.BinaryAppender.
+func (ns NullNumericStr) AppendBinary(b []byte) ([]byte, error) {
+	if !ns.Valid {
+		return append(b, nullBinary), nil
+	}
+	return ns.Numeric.AppendBinary(b)
+}
+
+// UnmarshalBinary implements encoding.BinaryUnmarshaler. On error the
+// receiver is left unchanged.
+func (ns *NullNumericStr) UnmarshalBinary(data []byte) error {
+	if len(data) == 1 && data[0] == nullBinary {
+		ns.Numeric, ns.Valid = numeric.NaN(), false
+		return nil
+	}
+	if err := ns.Numeric.UnmarshalBinary(data); err != nil {
+		return err
+	}
+	ns.Valid = true
 	return nil
 }

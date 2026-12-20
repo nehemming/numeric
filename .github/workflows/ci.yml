@@ -26,22 +26,191 @@ jobs:
           go-version: stable
           token: ${{ secrets.GITHUB_TOKEN }} # ensures auth to private modules
 
-      - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@v6
+      # The linters and their settings are in .golangci.yml, which is in the
+      # golangci-lint v2 format and needs v7 or later of this action.
+      - name: Lint
+        uses: golangci/golangci-lint-action@v8
         with:
-          version: latest
+          version: v2.14
 
-      - name: Run Linter
-        run: golangci-lint run ./...
-
+      # The full-size run, which is also where coverage is measured.
       - name: Run Tests
         run: go test -coverprofile=coverage.out ./...
+
+      # Under the race detector the generated tests run at their short size:
+      # they use one goroutine, and the detector makes the math/big oracles
+      # several times slower.
+      - name: Run Tests under the race detector
+        run: go test -race ./...
+
+      # A value is stored as 64-bit words on amd64 and arm64 and as limbs
+      # everywhere else. This tag selects the limbs here, so both are tested
+      # under the race detector. The storage job below runs both on every
+      # kind of processor.
+      - name: Run Tests on the portable storage
+        run: go test -race -tags numeric_portable ./...
+
+      - name: Lint the portable storage
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.14
+          args: --build-tags numeric_portable
+
+      # The allocation tests skip themselves under coverage and the race
+      # detector, so they get a run of their own.
+      - name: Check allocations
+        run: go test -run 'Alloc' ./...
+
+      - name: Fuzz briefly
+        run: |
+          for target in FuzzParse FuzzArithmetic FuzzRound FuzzBinary FuzzPow FuzzJSON; do
+            go test -run '^$' -fuzz "^${target}\$" -fuzztime 20s .
+          done
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           files: coverage.out
           token: ${{ secrets.CODECOV_TOKEN }} # Only required for private repos
+
+  # The two ways a value is stored, each on each kind of processor that has
+  # the fast one. "words" is what amd64 and arm64 build by default, with the
+  # common operations done in registers; "limbs" is the general code every
+  # other platform builds, selected here by the numeric_portable tag. Each
+  # run first proves which of the two it built, so that a mistake in a build
+  # constraint cannot leave one of them untested without anyone noticing.
+  storage:
+    name: ${{ matrix.storage }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest # amd64
+          - ubuntu-24.04-arm # arm64
+          - macos-latest # arm64
+          - windows-latest # amd64
+        storage: [words, limbs]
+        include:
+          - storage: words
+            tags: ""
+            absent: limbs
+          - storage: limbs
+            tags: numeric_portable
+            absent: words
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAGS: ${{ matrix.tags }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Confirm which storage is built
+        run: |
+          files=" $(go list -tags "$TAGS" -f '{{join .GoFiles " "}}' .) "
+          echo "$(go env GOOS)/$(go env GOARCH) builds:$files"
+          case "$files" in
+            *" store_${{ matrix.absent }}.go "*) echo "store_${{ matrix.absent }}.go must not be built here"; exit 1 ;;
+            *" store_${{ matrix.storage }}.go "*) ;;
+            *) echo "store_${{ matrix.storage }}.go is not built here"; exit 1 ;;
+          esac
+
+      - name: Run tests
+        run: go test -tags "$TAGS" ./...
+
+      - name: Check allocations
+        run: go test -tags "$TAGS" -run 'Alloc' ./...
+
+      - name: Run the protocol buffer module's tests
+        working-directory: encoding/nproto
+        run: go test -tags "$TAGS" ./...
+
+      - name: Run the check tests against shopspring/decimal
+        working-directory: checks
+        run: go test -tags "$TAGS" ./...
+
+      # The same code built for newer x86-64 processors, where the compiler
+      # chooses different instructions for the 64-bit multiplies and shifts.
+      - name: Run tests built for x86-64-v3
+        if: matrix.os == 'ubuntu-latest' && matrix.storage == 'words'
+        env:
+          GOAMD64: v3
+        run: go test ./...
+
+  # The general code on the processors that have nothing else: 32-bit ones,
+  # where Go multiplies and divides 64-bit numbers in software, and a
+  # big-endian one. 386 runs directly on the runner and the rest under
+  # emulation, which is slow, so those run the tests in short mode.
+  architectures:
+    name: limbs on ${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: "386" # 32-bit
+            flags: ""
+          - arch: arm # 32-bit
+            flags: -short
+          - arch: s390x # big-endian
+            flags: -short
+          - arch: riscv64
+            flags: -short
+          - arch: ppc64le
+            flags: -short
+    env:
+      GOARCH: ${{ matrix.arch }}
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Set up emulation
+        if: matrix.arch != '386'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: ${{ matrix.arch }}
+
+      - name: Confirm the general storage is built
+        run: |
+          files=" $(go list -f '{{join .GoFiles " "}}' .) "
+          echo "linux/$GOARCH builds:$files"
+          case "$files" in
+            *" store_words.go "*) echo "store_words.go must not be built here"; exit 1 ;;
+            *" store_limbs.go "*) ;;
+            *) echo "store_limbs.go is not built here"; exit 1 ;;
+          esac
+
+      - name: Run tests
+        run: go test ${{ matrix.flags }} ./...
+
+      - name: Run the protocol buffer module's tests
+        working-directory: encoding/nproto
+        run: go test ${{ matrix.flags }} ./...
+
+  # The oldest Go the module supports, which go.mod names, on both storages.
+  oldest-go:
+    name: Oldest supported Go
+    runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Run tests on the portable storage
+        run: go test -tags numeric_portable ./...
 
   checks:
     name: Check Tests
@@ -56,13 +225,39 @@ jobs:
         with:
           go-version: stable
 
-      - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@v6
+      - name: Lint
+        uses: golangci/golangci-lint-action@v8
         with:
-          version: latest
-
-      - name: Run Linter on Checks
-        run: golangci-lint run ./...
+          version: v2.14
+          working-directory: checks
 
       - name: Run check tests
         run: go test ./...
+
+  nproto:
+    name: Protocol buffer module
+    runs-on: ubuntu-latest
+    needs: test
+    defaults:
+      run:
+        working-directory: encoding/nproto
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.14
+          working-directory: encoding/nproto
+
+      - name: Run tests
+        run: go test -race ./...
+
+      - name: Fuzz briefly
+        run: |
+          for target in FuzzBinaryMessage FuzzDecimal; do
+            go test -run '^$' -fuzz "^${target}\$" -fuzztime 20s .
+          done

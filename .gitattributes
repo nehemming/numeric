@@ -1,0 +1,3 @@
+# Go sources and the generated files are checked byte for byte against the
+# generator, so every checkout must have the same line endings.
+* text=auto eol=lf
