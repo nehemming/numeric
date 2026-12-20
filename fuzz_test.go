@@ -22,6 +22,12 @@ var fuzzSeeds = []string{
 	"9.999999999999999999999999999999999999", "-2.00000000000000000060002",
 	"1-2", "1.5-", "1-e5", "+", "-", ".", "e", "1e", "1e9223372036854775808", "1e18446744073709551617",
 	"0e99", "1e-99", " 1 ", "\t1\n", "1 2", "1,000", "0x10", "١٢٣", "1\x00", "--1", "~~1", "<<1", "1.2.3", "Inf", "nan",
+	// The text of an overflow, in each type: the narrow one's is not an
+	// overflow of the wide one.
+	"<999999999999999999.999999999999999999999999999999999999", "-<999999999999999999.999999999999999999999999999999999999",
+	"~<999999999999999999.999999999999999999999999999999999999",
+	"<999999999999999999999999999999999999.999999999999999999999999999999999999",
+	"~-<999999999999999999999999999999999999.999999999999999999999999999999999999",
 }
 
 // checkParsed checks what must hold for the result of parsing any input.
@@ -122,12 +128,22 @@ func FuzzParse(f *testing.F) {
 		// the two may differ in the inexact flag: the parser reports a plain
 		// overflow, while narrowing carries over the taint of a wide value
 		// that had already lost digits.
+		//
+		// One text is an overflow to the narrow type and NaN to the wide one:
+		// the narrow type's own overflow, written with a "<". It says only
+		// that a value is beyond the narrow range, which the wide type cannot
+		// place, and NaN stays NaN when narrowed.
 		narrowed := w.Numeric24()
-		if n.HasOverflow() {
+		switch {
+		case n.HasOverflow() && w.IsNaN():
+			if !strings.Contains(in, "<") || !narrowed.IsNaN() {
+				t.Fatalf("%q: Numeric24 %s, Numeric %s narrowed to %s, want NaN for overflow text only", in, n, w, narrowed)
+			}
+		case n.HasOverflow():
 			if !narrowed.HasOverflow() || narrowed.Sign() != n.Sign() {
 				t.Fatalf("%q: Numeric %s narrowed to %s, want %s", in, w, narrowed, n)
 			}
-		} else if narrowed != n {
+		case narrowed != n:
 			t.Fatalf("%q: Numeric %s narrowed to %s, want %s", in, w, narrowed, n)
 		}
 	})

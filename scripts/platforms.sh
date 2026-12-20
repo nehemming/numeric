@@ -15,6 +15,8 @@
 #
 # Every platform Go supports is also vetted and built, including the ones
 # Docker cannot run here (mips, ppc64, Windows, WebAssembly).
+#
+# It exits non-zero if any vet, build or test fails.
 set -eu
 mode=-test.short
 if [ "${1:-}" = "-full" ]; then
@@ -24,12 +26,18 @@ fi
 [ $# -gt 0 ] || set -- 386 arm s390x riscv64 amd64
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
+status=0
 
 for target in linux/386 linux/arm linux/mips linux/s390x linux/ppc64 linux/riscv64 linux/amd64 \
 	windows/amd64 windows/386 freebsd/amd64 js/wasm wasip1/wasm; do
 	printf '%-16s ' "$target"
-	GOOS=${target%/*} GOARCH=${target#*/} go vet ./... &&
-		(cd encoding/nproto && GOOS=${target%/*} GOARCH=${target#*/} go vet ./...) && echo "vet ok"
+	if GOOS=${target%/*} GOARCH=${target#*/} go vet ./... &&
+		(cd encoding/nproto && GOOS=${target%/*} GOARCH=${target#*/} go vet ./...); then
+		echo "vet ok"
+	else
+		echo "vet FAILED"
+		status=1
+	fi
 done
 
 for arch in "$@"; do
@@ -41,7 +49,14 @@ for arch in "$@"; do
 		dir=.
 		[ $pkg = numeric ] || dir=encoding/$pkg
 		printf '%-16s %-8s ' "linux/$arch" "$pkg"
-		docker run --rm --platform "linux/$arch" -v "$PWD:/src:ro" -v "$out:/bin:ro" -w "/src/$dir" \
-			"numeric-empty-$arch" "/bin/$pkg.$arch" $mode -test.count=1 -test.timeout=3h | tail -1
+		if result=$(docker run --rm --platform "linux/$arch" -v "$PWD:/src:ro" -v "$out:/bin:ro" -w "/src/$dir" \
+			"numeric-empty-$arch" "/bin/$pkg.$arch" $mode -test.count=1 -test.timeout=3h 2>&1); then
+			echo "$result" | tail -1
+		else
+			echo "FAILED"
+			echo "$result" | tail -40
+			status=1
+		fi
 	done
 done
+exit $status

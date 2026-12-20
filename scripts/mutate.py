@@ -20,7 +20,8 @@ mutant, with a status:
     compile    the mutant did not build
     timeout    the tests ran too long, which counts as noticed
 
-A run is interrupted safely and resumes where it stopped. -recheck FILE runs
+The tests are first run on the unchanged code, and nothing is judged if they
+fail there. A run is interrupted safely and resumes where it stopped. -recheck FILE runs
 again only the survivors listed in an earlier results file, which with -full
 (the whole suite in place of -short) is how to confirm a survivor.
 
@@ -176,6 +177,19 @@ def main():
 
     command = ['go', 'test'] + ([] if args.full else ['-short']) + [
         '-count=1', '-failfast', '-vet=off', '-timeout', '900s' if args.full else '240s', '.']
+    # -short cuts the generated tests to a tenth. A mutant needs them at
+    # their normal size to be found, so the quick run puts the tenth back and
+    # keeps only the rest of what -short leaves out.
+    env = dict(os.environ)
+    if not args.full:
+        env.setdefault('NUMERIC_SOAK', '10')
+
+    # Every mutant would count as caught if the tests failed without one.
+    base = subprocess.run(command, cwd=pkg, env=env, capture_output=True, text=True, errors='replace')
+    if base.returncode != 0:
+        print('the tests fail on the unchanged code, so no mutant can be judged:\n'
+              + (base.stdout + base.stderr)[-2000:], file=sys.stderr)
+        return 1
 
     def run(i):
         name, ln, func, old, new = mutants[i]
@@ -188,7 +202,7 @@ def main():
         with open(overlay, 'w') as f:
             json.dump({'Replace': {os.path.join(pkg, name): changed}}, f)
         try:
-            r = subprocess.run(command, cwd=pkg, env=dict(os.environ, GOFLAGS='-overlay=' + overlay),
+            r = subprocess.run(command, cwd=pkg, env=dict(env, GOFLAGS='-overlay=' + overlay),
                                capture_output=True, text=True, errors='replace', timeout=1200)
             text = r.stdout + r.stderr
             if r.returncode == 0:
