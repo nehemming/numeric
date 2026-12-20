@@ -187,12 +187,17 @@ jobs:
             *) echo "store_limbs.go is not built here"; exit 1 ;;
           esac
 
+      # Emulation is many times slower than the processor it runs on, and by
+      # an amount that varies from one runner to the next: the same tests have
+      # taken five minutes and more than ten. The limit is set well above Go's
+      # default of ten minutes so that a slow runner is not reported as a
+      # failing test.
       - name: Run tests
-        run: go test ${{ matrix.flags }} ./...
+        run: go test -timeout 30m ${{ matrix.flags }} ./...
 
       - name: Run the protocol buffer module's tests
         working-directory: encoding/nproto
-        run: go test ${{ matrix.flags }} ./...
+        run: go test -timeout 30m ${{ matrix.flags }} ./...
 
   # The oldest Go the module supports, which go.mod names, on both storages.
   oldest-go:
