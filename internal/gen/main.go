@@ -109,6 +109,9 @@ var targets = []target{
 	{src: "u128/int_test.go", dst: "u256/int_test.go", pkg: "u256_test", rules: []rule{text("numeric/u128", "numeric/u256")}},
 	{src: "u128/int_test.go", dst: "i128/int_test.go", pkg: "i128_test", rules: []rule{text("numeric/u128", "numeric/i128")}},
 	{src: "u128/int_test.go", dst: "i256/int_test.go", pkg: "i256_test", rules: []rule{text("numeric/u128", "numeric/i256")}},
+	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu128/sql.go", rules: []rule{text("i128", "u128")}},
+	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqli256/sql.go", rules: []rule{text("i128", "i256")}},
+	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu256/sql.go", rules: []rule{text("i128", "u256")}},
 	{src: "encoding/nsql/sqln256/sql.go", dst: "encoding/nsql/sqln128/sql.go", rules: []rule{
 		word("n256", "n128"),
 		word("sqln256", "sqln128"),
