@@ -1,0 +1,48 @@
+# What the coverage figure is of: the library. CI measures it on both ways a
+# value is stored and on the protocol buffer module, and uploads the three
+# results together; see .github/workflows/ci.yml.
+#
+# Left out, because a test of them would say nothing about the library:
+#
+#   - internal/gen, the generator. It is a development tool. What it writes
+#     is checked on every run, and tested as the code it becomes.
+#   - numeric.pb.go, which protoc-gen-go writes from the .proto file.
+#   - checks, a module of comparison tests against shopspring/decimal, which
+#     holds no code that the library uses.
+ignore:
+  - "internal/gen"
+  - "**/*.pb.go"
+  - "checks"
+
+# The same figure, by part of the library.
+component_management:
+  individual_components:
+    - component_id: decimals
+      name: decimal types
+      paths:
+        - "n128/**"
+        - "n192/**"
+        - "n256/**"
+        - "internal/dec36/**"
+    - component_id: integers
+      name: integer types
+      paths:
+        - "i128/**"
+        - "u128/**"
+        - "i256/**"
+        - "u256/**"
+        - "internal/wordint/**"
+        - "internal/convert/**"
+    - component_id: top
+      name: top package
+      paths:
+        - "*.go"
+        - "internal/base/**"
+    - component_id: sql
+      name: database adapters
+      paths:
+        - "encoding/nsql/**"
+    - component_id: protobuf
+      name: protocol buffers
+      paths:
+        - "encoding/nproto/**"
