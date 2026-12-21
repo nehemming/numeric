@@ -254,6 +254,15 @@ func TestIntegerMessages(t *testing.T) {
 	if _, err := nproto.FromDecimalU128(&decimal.Decimal{Value: "-1"}); !errors.Is(err, numeric.ErrIntegerOutOfRange) {
 		t.Errorf("a negative number as unsigned: %v", err)
 	}
+	// An absent Decimal, and an empty one, is zero for every integer type.
+	for _, d := range []*decimal.Decimal{nil, {}} {
+		a, errA := nproto.FromDecimalI128(d)
+		b, errB := nproto.FromDecimalU128(d)
+		c, errC := nproto.FromDecimalU256(d)
+		if errA != nil || errB != nil || errC != nil || !a.IsZero() || !b.IsZero() || !c.IsZero() {
+			t.Errorf("FromDecimal of %v: %s (%v), %s (%v), %s (%v)", d, a, errA, b, errB, c, errC)
+		}
+	}
 	if v, err := nproto.FromDecimalI256(nil); err != nil || !v.IsZero() {
 		t.Errorf("an absent Decimal: %s, %v", v, err)
 	}

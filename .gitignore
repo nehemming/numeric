@@ -1,6 +1,6 @@
 *.prof
 numeric.test
-coverage.out
+coverage*.out
 mutants/
 __pycache__/
 *.pyc

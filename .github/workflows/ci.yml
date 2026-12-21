@@ -40,6 +40,20 @@ jobs:
       - name: Run Tests
         run: go test -coverpkg=./... -coverprofile=coverage.out ./...
 
+      # Coverage is measured three times and the results are added together,
+      # so that the figure is of all the code and not of one build of it. A
+      # value is stored as 64-bit words on amd64 and arm64 and as limbs
+      # everywhere else, in different files: the run above measures the
+      # first, and this one, with the tag that selects the limbs, the second.
+      - name: Measure coverage of the portable storage
+        run: go test -tags numeric_portable -coverpkg=./... -coverprofile=coverage-limbs.out ./...
+
+      # The third is the protocol buffer module, which is a module of its own
+      # and so is not part of the runs above.
+      - name: Measure coverage of the protocol buffer module
+        working-directory: encoding/nproto
+        run: go test -coverprofile=coverage.out ./...
+
       # Under the race detector the generated tests run at their short size:
       # they use one goroutine, and the detector makes the math/big oracles
       # several times slower.
@@ -79,7 +93,9 @@ jobs:
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
-          files: coverage.out
+          files: coverage.out,coverage-limbs.out,encoding/nproto/coverage.out
+          disable_search: true
+          fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }} # Only required for private repos
 
   # The two ways a value is stored, each on each kind of processor that has
