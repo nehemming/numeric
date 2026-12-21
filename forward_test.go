@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -144,7 +145,7 @@ func checkForwarding[P, C comparable](t *testing.T, parse func(string) (P, error
 	// beyond the ones the public package adds itself.
 	for pm := range pubType.Methods() {
 		name := pm.Name
-		if _, ok := coreType.MethodByName(name); ok || name == "Core" || name == "N128" {
+		if _, ok := coreType.MethodByName(name); ok || name == "Core" || slices.Contains([]string{"N128", "I128", "U128", "I256", "U256"}, name) {
 			continue
 		}
 		found := false
@@ -158,8 +159,8 @@ func checkForwarding[P, C comparable](t *testing.T, parse func(string) (P, error
 }
 
 func TestPublicTypesForwardEveryMethod(t *testing.T) {
-	checkForwarding(t, n256.FromString, dec36.FromString, n256.Numeric.Core, map[string]string{"Numeric24": "N192", "FormatAs": ""})
-	checkForwarding(t, n192.FromString, dec36.Numeric24FromString, n192.Numeric.Core, map[string]string{"Numeric": "", "FormatAs": ""})
+	checkForwarding(t, n256.FromString, dec36.FromString, n256.Numeric.Core, map[string]string{"Numeric24": "N192", "FormatAs": "", "Whole": ""})
+	checkForwarding(t, n192.FromString, dec36.Numeric24FromString, n192.Numeric.Core, map[string]string{"Numeric": "", "FormatAs": "", "Whole": ""})
 }
 
 // TestForwardedOutput covers the methods that write somewhere, and the ones

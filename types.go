@@ -3,10 +3,16 @@
 package numeric
 
 import (
+	"math/big"
+
+	"github.com/nehemming/numeric/i128"
+	"github.com/nehemming/numeric/i256"
 	"github.com/nehemming/numeric/internal/base"
 	"github.com/nehemming/numeric/n128"
 	"github.com/nehemming/numeric/n192"
 	"github.com/nehemming/numeric/n256"
+	"github.com/nehemming/numeric/u128"
+	"github.com/nehemming/numeric/u256"
 )
 
 // Numeric is the default numeric type: n256.Numeric, a signed decimal with 36
@@ -608,4 +614,354 @@ func N128Band[T any](dst, items []T, step N128, mode RoundMode, price func(*T) *
 // fixed step. See n128.BandFunc, which it calls.
 func N128BandFunc[T any](dst, items []T, band func(N128) N128, price func(*T) *N128, merge func(band, item *T)) []T {
 	return n128.BandFunc(dst, items, band, price, merge)
+}
+
+// I128 is i128.Int: a signed integer of 128 bits.
+type I128 = i128.Int
+
+// I128Zero returns the number zero, which is also the zero value of I128.
+func I128Zero() I128 {
+	return i128.Zero()
+}
+
+// I128One returns the number one.
+func I128One() I128 {
+	return i128.One()
+}
+
+// I128MaxValue returns the largest I128, 2^127 - 1.
+func I128MaxValue() I128 {
+	return i128.MaxValue()
+}
+
+// I128MinValue returns the smallest I128, -2^127.
+func I128MinValue() I128 {
+	return i128.MinValue()
+}
+
+// I128FromUint64 returns v as an I128.
+func I128FromUint64(v uint64) I128 {
+	return i128.FromUint64(v)
+}
+
+// I128FromInt64 returns v as an I128, and true: every int64 fits. The second
+// result is here because the unsigned types need it.
+func I128FromInt64(v int64) (x I128, ok bool) {
+	return i128.FromInt64(v)
+}
+
+// I128FromU128 returns the unsigned v as an I128. ok is false if v is too large,
+// and the result is then v wrapped: the same bits, read as signed.
+func I128FromU128(v u128.Int) (x I128, ok bool) {
+	return i128.FromU128(v)
+}
+
+// I128FromBig returns v as an I128. ok is false, and the result zero, if v is out
+// of range.
+func I128FromBig(v *big.Int) (x I128, ok bool) {
+	return i128.FromBig(v)
+}
+
+// I128FromFloat64 returns f with its fraction discarded. ok is false, and the
+// result zero, if f is NaN or out of range.
+func I128FromFloat64(f float64) (x I128, ok bool) {
+	return i128.FromFloat64(f)
+}
+
+// I128FromString reads a decimal integer: digits, after an optional '+' or '-'.
+// Anything else is an error, and the result is then zero.
+func I128FromString(s string) (I128, error) {
+	return i128.FromString(s)
+}
+
+// I128FromBytes is FromString for a byte slice. It does not retain b.
+func I128FromBytes(b []byte) (I128, error) {
+	return i128.FromBytes(b)
+}
+
+// I128Parse is FromString. An integer has no inexact form to refuse, so the two
+// are the same; both names are here because the decimal packages have both.
+func I128Parse(s string) (I128, error) {
+	return i128.Parse(s)
+}
+
+// I128ParseBytes is FromBytes.
+func I128ParseBytes(b []byte) (I128, error) {
+	return i128.ParseBytes(b)
+}
+
+// I128MustFromString is FromString for text known to be good, such as a
+// constant: it panics on an error.
+func I128MustFromString(s string) I128 {
+	return i128.MustFromString(s)
+}
+
+// I128Sum returns the sum of vals, or zero if there are none. ok is false if the
+// running total went out of range at any point; the result is then the true
+// total wrapped to 128 bits.
+func I128Sum(vals ...I128) (sum I128, ok bool) {
+	return i128.Sum(vals...)
+}
+
+// U128 is u128.Int: an unsigned integer of 128 bits.
+type U128 = u128.Int
+
+// U128Zero returns the number zero, which is also the zero value of U128.
+func U128Zero() U128 {
+	return u128.Zero()
+}
+
+// U128One returns the number one.
+func U128One() U128 {
+	return u128.One()
+}
+
+// U128MaxValue returns the largest U128, 2^128 - 1.
+func U128MaxValue() U128 {
+	return u128.MaxValue()
+}
+
+// U128MinValue returns the smallest U128, which is zero.
+func U128MinValue() U128 {
+	return u128.MinValue()
+}
+
+// U128FromUint64 returns v as an U128.
+func U128FromUint64(v uint64) U128 {
+	return u128.FromUint64(v)
+}
+
+// U128FromInt64 returns v as an U128. ok is false, and the result zero, if v is
+// negative.
+func U128FromInt64(v int64) (x U128, ok bool) {
+	return u128.FromInt64(v)
+}
+
+// U128FromWords returns the U128 with the given words, the more significant
+// first.
+func U128FromWords(hi uint64, lo uint64) U128 {
+	return u128.FromWords(hi, lo)
+}
+
+// U128FromBig returns v as an U128. ok is false, and the result zero, if v is
+// negative or too large.
+func U128FromBig(v *big.Int) (x U128, ok bool) {
+	return u128.FromBig(v)
+}
+
+// U128FromFloat64 returns f with its fraction discarded. ok is false, and the
+// result zero, if f is NaN, negative by one or more, or too large.
+func U128FromFloat64(f float64) (x U128, ok bool) {
+	return u128.FromFloat64(f)
+}
+
+// U128FromString reads a decimal integer: digits, after an optional '+'. A '-'
+// is accepted only before zero. Anything else is an error, and the result is
+// then zero.
+func U128FromString(s string) (U128, error) {
+	return u128.FromString(s)
+}
+
+// U128FromBytes is FromString for a byte slice. It does not retain b.
+func U128FromBytes(b []byte) (U128, error) {
+	return u128.FromBytes(b)
+}
+
+// U128Parse is FromString. An integer has no inexact form to refuse, so the two
+// are the same; both names are here because the decimal packages have both.
+func U128Parse(s string) (U128, error) {
+	return u128.Parse(s)
+}
+
+// U128ParseBytes is FromBytes.
+func U128ParseBytes(b []byte) (U128, error) {
+	return u128.ParseBytes(b)
+}
+
+// U128MustFromString is FromString for text known to be good, such as a
+// constant: it panics on an error.
+func U128MustFromString(s string) U128 {
+	return u128.MustFromString(s)
+}
+
+// U128Sum returns the sum of vals, or zero if there are none. ok is false if the
+// running total went out of range at any point; the result is then the true
+// total wrapped to 128 bits.
+func U128Sum(vals ...U128) (sum U128, ok bool) {
+	return u128.Sum(vals...)
+}
+
+// I256 is i256.Int: a signed integer of 256 bits.
+type I256 = i256.Int
+
+// I256Zero returns the number zero, which is also the zero value of I256.
+func I256Zero() I256 {
+	return i256.Zero()
+}
+
+// I256One returns the number one.
+func I256One() I256 {
+	return i256.One()
+}
+
+// I256MaxValue returns the largest I256, 2^255 - 1.
+func I256MaxValue() I256 {
+	return i256.MaxValue()
+}
+
+// I256MinValue returns the smallest I256, -2^255.
+func I256MinValue() I256 {
+	return i256.MinValue()
+}
+
+// I256FromUint64 returns v as an I256.
+func I256FromUint64(v uint64) I256 {
+	return i256.FromUint64(v)
+}
+
+// I256FromInt64 returns v as an I256, and true: every int64 fits. The second
+// result is here because the unsigned types need it.
+func I256FromInt64(v int64) (x I256, ok bool) {
+	return i256.FromInt64(v)
+}
+
+// I256FromU256 returns the unsigned v as an I256. ok is false if v is too large,
+// and the result is then v wrapped: the same bits, read as signed.
+func I256FromU256(v u256.Int) (x I256, ok bool) {
+	return i256.FromU256(v)
+}
+
+// I256FromBig returns v as an I256. ok is false, and the result zero, if v is out
+// of range.
+func I256FromBig(v *big.Int) (x I256, ok bool) {
+	return i256.FromBig(v)
+}
+
+// I256FromFloat64 returns f with its fraction discarded. ok is false, and the
+// result zero, if f is NaN or out of range.
+func I256FromFloat64(f float64) (x I256, ok bool) {
+	return i256.FromFloat64(f)
+}
+
+// I256FromString reads a decimal integer: digits, after an optional '+' or '-'.
+// Anything else is an error, and the result is then zero.
+func I256FromString(s string) (I256, error) {
+	return i256.FromString(s)
+}
+
+// I256FromBytes is FromString for a byte slice. It does not retain b.
+func I256FromBytes(b []byte) (I256, error) {
+	return i256.FromBytes(b)
+}
+
+// I256Parse is FromString. An integer has no inexact form to refuse, so the two
+// are the same; both names are here because the decimal packages have both.
+func I256Parse(s string) (I256, error) {
+	return i256.Parse(s)
+}
+
+// I256ParseBytes is FromBytes.
+func I256ParseBytes(b []byte) (I256, error) {
+	return i256.ParseBytes(b)
+}
+
+// I256MustFromString is FromString for text known to be good, such as a
+// constant: it panics on an error.
+func I256MustFromString(s string) I256 {
+	return i256.MustFromString(s)
+}
+
+// I256Sum returns the sum of vals, or zero if there are none. ok is false if the
+// running total went out of range at any point; the result is then the true
+// total wrapped to 256 bits.
+func I256Sum(vals ...I256) (sum I256, ok bool) {
+	return i256.Sum(vals...)
+}
+
+// U256 is u256.Int: an unsigned integer of 256 bits.
+type U256 = u256.Int
+
+// U256Zero returns the number zero, which is also the zero value of U256.
+func U256Zero() U256 {
+	return u256.Zero()
+}
+
+// U256One returns the number one.
+func U256One() U256 {
+	return u256.One()
+}
+
+// U256MaxValue returns the largest U256, 2^256 - 1.
+func U256MaxValue() U256 {
+	return u256.MaxValue()
+}
+
+// U256MinValue returns the smallest U256, which is zero.
+func U256MinValue() U256 {
+	return u256.MinValue()
+}
+
+// U256FromUint64 returns v as an U256.
+func U256FromUint64(v uint64) U256 {
+	return u256.FromUint64(v)
+}
+
+// U256FromInt64 returns v as an U256. ok is false, and the result zero, if v is
+// negative.
+func U256FromInt64(v int64) (x U256, ok bool) {
+	return u256.FromInt64(v)
+}
+
+// U256FromWords returns the U256 with the given words, the most significant
+// first.
+func U256FromWords(w [4]uint64) U256 {
+	return u256.FromWords(w)
+}
+
+// U256FromBig returns v as an U256. ok is false, and the result zero, if v is
+// negative or too large.
+func U256FromBig(v *big.Int) (x U256, ok bool) {
+	return u256.FromBig(v)
+}
+
+// U256FromFloat64 returns f with its fraction discarded. ok is false, and the
+// result zero, if f is NaN, negative by one or more, or too large.
+func U256FromFloat64(f float64) (x U256, ok bool) {
+	return u256.FromFloat64(f)
+}
+
+// U256FromString reads a decimal integer: digits, after an optional '+'. A '-'
+// is accepted only before zero. Anything else is an error, and the result is
+// then zero.
+func U256FromString(s string) (U256, error) {
+	return u256.FromString(s)
+}
+
+// U256FromBytes is FromString for a byte slice. It does not retain b.
+func U256FromBytes(b []byte) (U256, error) {
+	return u256.FromBytes(b)
+}
+
+// U256Parse is FromString. An integer has no inexact form to refuse, so the two
+// are the same; both names are here because the decimal packages have both.
+func U256Parse(s string) (U256, error) {
+	return u256.Parse(s)
+}
+
+// U256ParseBytes is FromBytes.
+func U256ParseBytes(b []byte) (U256, error) {
+	return u256.ParseBytes(b)
+}
+
+// U256MustFromString is FromString for text known to be good, such as a
+// constant: it panics on an error.
+func U256MustFromString(s string) U256 {
+	return u256.MustFromString(s)
+}
+
+// U256Sum returns the sum of vals, or zero if there are none. ok is false if the
+// running total went out of range at any point; the result is then the true
+// total wrapped to 256 bits.
+func U256Sum(vals ...U256) (sum U256, ok bool) {
+	return u256.Sum(vals...)
 }
