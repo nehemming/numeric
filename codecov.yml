@@ -1,0 +1,6 @@
+# The generator is a development tool, not part of the library. What it
+# writes is checked on every run (CI fails if a generated file is out of
+# date) and tested as the code it becomes. Its own remaining branches are
+# panics on files that fail to parse, which a test cannot reach.
+ignore:
+  - "internal/gen"

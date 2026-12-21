@@ -1,10 +1,13 @@
 package wordint
 
 import (
+	"errors"
 	"fmt"
 	"math/big"
 	"math/rand"
 	"testing"
+
+	"github.com/nehemming/numeric/internal/base"
 )
 
 // value returns x as a big.Int.
@@ -231,5 +234,20 @@ func TestNoAllocations(t *testing.T) {
 		_ = Float64(x)
 	}); got != 0 {
 		t.Errorf("%v allocations, want none", got)
+	}
+}
+
+// ParseError names each way a text is refused, and is nil for one that was
+// read.
+func TestParseError(t *testing.T) {
+	if err := ParseError(ParseOK, "12"); err != nil {
+		t.Errorf("ParseOK gave %v", err)
+	}
+	for result, want := range map[int]error{
+		ParseNoDigits: base.ErrNoDigitsInInput, ParseBadChar: base.ErrInvalidCharacter, ParseBadChar + 99: base.ErrIntegerOutOfRange,
+	} {
+		if err := ParseError(result, "x"); !errors.Is(err, want) {
+			t.Errorf("result %d gave %v, want %v", result, err, want)
+		}
 	}
 }
