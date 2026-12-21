@@ -1,5 +1,5 @@
-// Protocol buffer messages for the fixed-precision decimal types of
-// github.com/nehemming/numeric.
+// Protocol buffer messages for the fixed-precision decimal types and the
+// wide integer types of github.com/nehemming/numeric.
 //
 // These messages carry a value in the library's own binary form. They are
 // compact, of fixed size, and keep everything the library knows about a
@@ -59,11 +59,12 @@ option go_package = "github.com/nehemming/numeric/encoding/nproto;nproto";
 // An empty value is zero, so that a message with no fields set is zero, as
 // proto3 expects. The Go package always writes all 32 bytes.
 //
-// # Reading a Numeric24
+// # Reading a narrower type
 //
-// Numeric and Numeric24 have the same shape on the wire, so a field may be
-// changed from Numeric24 to Numeric without breaking old writers. A reader of
-// Numeric that finds 24 bytes reads them as a Numeric24, which always fits.
+// Numeric, Numeric24 and N128 have the same shape on the wire, so a field may
+// be changed from a narrower one to a wider one without breaking old writers.
+// A reader of Numeric that finds 24 bytes reads them as a Numeric24, and one
+// that finds 16 reads them as an N128. Either always fits.
 message Numeric {
   // The value in the layout described above: 32 bytes, or empty for zero.
   bytes value = 1;
@@ -78,8 +79,79 @@ message Numeric {
 // zero. An empty value is zero.
 //
 // A reader of Numeric24 that finds 32 bytes reads them as a Numeric and
-// narrows it: a whole part of more than 18 digits becomes an overflow.
+// narrows it: a whole part of more than 18 digits becomes an overflow. One
+// that finds 16 bytes reads them as an N128, which always fits.
 message Numeric24 {
   // The value in the layout described above: 24 bytes, or empty for zero.
+  bytes value = 1;
+}
+
+// N128 is a signed decimal number with up to 18 digits before the decimal
+// point and exactly 18 after it.
+//
+// value is 16 bytes: two unsigned 64-bit integers, each written big-endian.
+// The low 60 bits of the first are the whole part and the low 60 bits of the
+// second are the 18 decimals, each a number from 0 to
+// 999,999,999,999,999,999, so the value is
+//
+//	word0 + word1 / 10^18
+//
+// The bits above them are flags, with the meanings given for Numeric:
+//
+//	word 0  bit 63  negative
+//	word 0  bit 62  NaN; every other bit is zero
+//	word 1  bit 63  overflow; both numbers are 999,999,999,999,999,999
+//	word 1  bit 62  inexact
+//	word 1  bit 61  approximate, set only together with inexact
+//
+// A truncated value is cut short at the 18th decimal place. Bits 60 and 61
+// of the first word and bit 60 of the second are always zero. An empty value
+// is zero.
+//
+// A reader of N128 that finds 24 or 32 bytes reads them as a Numeric24 or a
+// Numeric and narrows it: a whole part of more than 18 digits becomes an
+// overflow, and decimals past the 18th are cut off and the value marked
+// inexact.
+message N128 {
+  // The value in the layout described above: 16 bytes, or empty for zero.
+  bytes value = 1;
+}
+
+// I128 is a signed integer of 128 bits.
+//
+// value is the number in two's complement, most significant byte first, in
+// 16 bytes. An empty value is zero. A reader that finds 32 bytes reads them
+// as an I256 and must reject a number that does not fit in 128 bits.
+message I128 {
+  // 16 bytes, or empty for zero.
+  bytes value = 1;
+}
+
+// U128 is an unsigned integer of 128 bits.
+//
+// value is the number, most significant byte first, in 16 bytes. An empty
+// value is zero. A reader that finds 32 bytes reads them as a U256 and must
+// reject a number that does not fit in 128 bits.
+message U128 {
+  // 16 bytes, or empty for zero.
+  bytes value = 1;
+}
+
+// I256 is a signed integer of 256 bits.
+//
+// value is the number in two's complement, most significant byte first, in
+// 32 bytes. An empty value is zero. A reader that finds 16 bytes reads them
+// as an I128, carrying its sign up.
+message I256 {
+  // 32 bytes, or empty for zero.
+  bytes value = 1;
+}
+
+// U256 is an unsigned integer of 256 bits.
+//
+// value is the number, most significant byte first, in 32 bytes. An empty
+// value is zero. A reader that finds 16 bytes reads them as a U128.
+message U256 {
+  // 32 bytes, or empty for zero.
   bytes value = 1;
 }

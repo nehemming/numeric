@@ -4,13 +4,15 @@ import (
 	"fmt"
 
 	"github.com/nehemming/numeric"
+	"github.com/nehemming/numeric/n192"
 	"google.golang.org/genproto/googleapis/type/decimal"
 )
 
-// The lengths of the two binary forms.
+// The lengths of the binary forms.
 const (
 	size   = 32 // numeric.Numeric
 	size24 = 24 // numeric.N192
+	size16 = 16 // numeric.N128
 )
 
 // New returns a message holding n. Every value has a message, NaN, overflows
@@ -39,7 +41,8 @@ func (x *Numeric) Set(n numeric.Numeric) {
 //
 // A value of 24 bytes is read as a numeric.N192 and widened, so that a
 // field can change from Numeric24 to Numeric while older writers are still
-// in use. Widening is exact, except that an overflow of the narrower type
+// in use. A value of 16 bytes is read as a numeric.N128 and widened in the
+// same way. Widening is exact, except that an overflow of the narrower type
 // becomes NaN, as numeric.N192.Numeric documents.
 func (x *Numeric) AsNumeric() (numeric.Numeric, error) {
 	b := x.GetValue()
@@ -50,6 +53,10 @@ func (x *Numeric) AsNumeric() (numeric.Numeric, error) {
 		n, err := decode24(b)
 
 		return numeric.FromN192(n), err
+	case size16:
+		n, err := decode16(b)
+
+		return numeric.FromN128(n), err
 	default:
 		return decode(b)
 	}
@@ -81,7 +88,8 @@ func (x *Numeric24) Set(n numeric.N192) {
 //
 // A value of 32 bytes is read as a numeric.Numeric and narrowed. If its whole
 // part needs more than 18 digits the result is an overflow, with a nil error,
-// as numeric.Numeric.Numeric24 documents.
+// as numeric.Numeric.Numeric24 documents. A value of 16 bytes is read as a
+// numeric.N128 and widened.
 func (x *Numeric24) AsNumeric24() (numeric.N192, error) {
 	b := x.GetValue()
 	switch len(b) {
@@ -91,6 +99,10 @@ func (x *Numeric24) AsNumeric24() (numeric.N192, error) {
 		n, err := decode(b)
 
 		return n.N192(), err
+	case size16:
+		n, err := decode16(b)
+
+		return n192.FromN128(n), err
 	default:
 		return decode24(b)
 	}
@@ -156,6 +168,90 @@ func FromDecimal24(d *decimal.Decimal) (numeric.N192, error) {
 	}
 
 	return numeric.N192Parse(s)
+}
+
+// New128 returns a message holding n. Every value has a message, NaN,
+// overflows and inexact values included.
+func New128(n numeric.N128) *N128 {
+	x := &N128{}
+	x.Set(n)
+
+	return x
+}
+
+// Set makes x hold n, reusing the bytes x already has. Once x has held a
+// value, Set does not allocate.
+func (x *N128) Set(n numeric.N128) {
+	x.Value, _ = n.AppendBinary(x.Value[:0]) // AppendBinary never fails
+}
+
+// AsN128 returns the value x holds. A nil message, and one with an empty
+// value, is zero.
+//
+// The error wraps numeric.ErrInvalidBinary if the bytes are not a value the
+// library could have written, and the result is then NaN.
+//
+// A value of 24 or 32 bytes is read as the wider type and narrowed, with a
+// nil error: a whole part of more than 18 digits becomes an overflow, and
+// decimal places past the 18th are cut off and the result marked inexact.
+func (x *N128) AsN128() (numeric.N128, error) {
+	b := x.GetValue()
+	switch len(b) {
+	case 0:
+		return numeric.N128{}, nil
+	case size:
+		n, err := decode(b)
+		if err != nil {
+			return numeric.N128NaN(), err
+		}
+
+		return n.N128(), nil
+	case size24:
+		n, err := decode24(b)
+		if err != nil {
+			return numeric.N128NaN(), err
+		}
+
+		return n.N128(), nil
+	default:
+		return decode16(b)
+	}
+}
+
+// NewDecimal128 returns a google.type.Decimal holding n as plain decimal
+// text.
+//
+// A Decimal has no way to say NaN, overflow or inexact, so for such a value
+// the result is nil and the error wraps numeric.ErrNotExact.
+func NewDecimal128(n numeric.N128) (*decimal.Decimal, error) {
+	if !n.IsExact() {
+		return nil, fmt.Errorf("%w: %s", numeric.ErrNotExact, n)
+	}
+
+	return &decimal.Decimal{Value: n.String()}, nil
+}
+
+// FromDecimal128 returns the value of d as a numeric.N128. A nil message,
+// and one with an empty value, is zero. In every other respect it is
+// FromDecimal for the narrower type: a whole part of more than 18 digits is
+// out of range, and so is a value with more than 18 decimal places.
+func FromDecimal128(d *decimal.Decimal) (numeric.N128, error) {
+	s := d.GetValue()
+	if s == "" {
+		return numeric.N128{}, nil
+	}
+
+	return numeric.N128Parse(s)
+}
+
+// decode16 reads the 16-byte form, giving NaN with the error if b is not one.
+func decode16(b []byte) (numeric.N128, error) {
+	var n numeric.N128
+	if err := n.UnmarshalBinary(b); err != nil {
+		return numeric.N128NaN(), err
+	}
+
+	return n, nil
 }
 
 // decode reads the 32-byte form, giving NaN with the error if b is not one.

@@ -30,6 +30,21 @@
 // was written as NaN is read as NaN. Check IsExact where only an ordinary
 // number will do.
 //
+// N128 is the same for the 16-byte numeric.N128, with New128 and AsN128. The
+// three decimal messages read each other's bytes: a field can be widened, or
+// narrowed, while older writers are still in use. Narrowing a value that does
+// not fit gives an overflow or an inexact value, as the conversion methods of
+// the types do, and not an error.
+//
+// # The integer messages
+//
+// I128, U128, I256 and U256 hold the integers of the same names in their
+// binary form: two's complement, most significant byte first, in 16 or 32
+// bytes. NewI128 and AsI128, and so on for each, convert. A message of one
+// width reads the bytes of the other width of its own sign; a number that
+// does not fit the narrower type is an error, since an integer has no way to
+// say it overflowed.
+//
 // # google.type.Decimal: open interfaces
 //
 // For a public interface, or any reader that should not need this library,
@@ -47,6 +62,12 @@
 // both directions are strict: NewDecimal refuses NaN, an overflow and an
 // inexact value, and FromDecimal refuses text the type does not hold exactly.
 // A nil error from either therefore does mean an ordinary, exact number.
+// NewDecimal128 and FromDecimal128 are the forms for numeric.N128.
+//
+// The integers go the same way through NewDecimalI128, FromDecimalI128 and
+// the like. An integer is always a plain number, so writing one cannot fail.
+// Reading accepts digits after an optional sign and nothing else: a Decimal
+// with a decimal point or an exponent is refused.
 //
 // # Absent fields
 //

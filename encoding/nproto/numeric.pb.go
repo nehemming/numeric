@@ -1,5 +1,5 @@
-// Protocol buffer messages for the fixed-precision decimal types of
-// github.com/nehemming/numeric.
+// Protocol buffer messages for the fixed-precision decimal types and the
+// wide integer types of github.com/nehemming/numeric.
 //
 // These messages carry a value in the library's own binary form. They are
 // compact, of fixed size, and keep everything the library knows about a
@@ -77,11 +77,12 @@ const (
 // An empty value is zero, so that a message with no fields set is zero, as
 // proto3 expects. The Go package always writes all 32 bytes.
 //
-// # Reading a Numeric24
+// # Reading a narrower type
 //
-// Numeric and Numeric24 have the same shape on the wire, so a field may be
-// changed from Numeric24 to Numeric without breaking old writers. A reader of
-// Numeric that finds 24 bytes reads them as a Numeric24, which always fits.
+// Numeric, Numeric24 and N128 have the same shape on the wire, so a field may
+// be changed from a narrower one to a wider one without breaking old writers.
+// A reader of Numeric that finds 24 bytes reads them as a Numeric24, and one
+// that finds 16 reads them as an N128. Either always fits.
 type Numeric struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The value in the layout described above: 32 bytes, or empty for zero.
@@ -136,7 +137,8 @@ func (x *Numeric) GetValue() []byte {
 // zero. An empty value is zero.
 //
 // A reader of Numeric24 that finds 32 bytes reads them as a Numeric and
-// narrows it: a whole part of more than 18 digits becomes an overflow.
+// narrows it: a whole part of more than 18 digits becomes an overflow. One
+// that finds 16 bytes reads them as an N128, which always fits.
 type Numeric24 struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The value in the layout described above: 24 bytes, or empty for zero.
@@ -182,6 +184,276 @@ func (x *Numeric24) GetValue() []byte {
 	return nil
 }
 
+// N128 is a signed decimal number with up to 18 digits before the decimal
+// point and exactly 18 after it.
+//
+// value is 16 bytes: two unsigned 64-bit integers, each written big-endian.
+// The low 60 bits of the first are the whole part and the low 60 bits of the
+// second are the 18 decimals, each a number from 0 to
+// 999,999,999,999,999,999, so the value is
+//
+//	word0 + word1 / 10^18
+//
+// The bits above them are flags, with the meanings given for Numeric:
+//
+//	word 0  bit 63  negative
+//	word 0  bit 62  NaN; every other bit is zero
+//	word 1  bit 63  overflow; both numbers are 999,999,999,999,999,999
+//	word 1  bit 62  inexact
+//	word 1  bit 61  approximate, set only together with inexact
+//
+// A truncated value is cut short at the 18th decimal place. Bits 60 and 61
+// of the first word and bit 60 of the second are always zero. An empty value
+// is zero.
+//
+// A reader of N128 that finds 24 or 32 bytes reads them as a Numeric24 or a
+// Numeric and narrows it: a whole part of more than 18 digits becomes an
+// overflow, and decimals past the 18th are cut off and the value marked
+// inexact.
+type N128 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The value in the layout described above: 16 bytes, or empty for zero.
+	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *N128) Reset() {
+	*x = N128{}
+	mi := &file_numeric_v1_numeric_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *N128) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*N128) ProtoMessage() {}
+
+func (x *N128) ProtoReflect() protoreflect.Message {
+	mi := &file_numeric_v1_numeric_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use N128.ProtoReflect.Descriptor instead.
+func (*N128) Descriptor() ([]byte, []int) {
+	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *N128) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// I128 is a signed integer of 128 bits.
+//
+// value is the number in two's complement, most significant byte first, in
+// 16 bytes. An empty value is zero. A reader that finds 32 bytes reads them
+// as an I256 and must reject a number that does not fit in 128 bits.
+type I128 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 16 bytes, or empty for zero.
+	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *I128) Reset() {
+	*x = I128{}
+	mi := &file_numeric_v1_numeric_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *I128) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*I128) ProtoMessage() {}
+
+func (x *I128) ProtoReflect() protoreflect.Message {
+	mi := &file_numeric_v1_numeric_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use I128.ProtoReflect.Descriptor instead.
+func (*I128) Descriptor() ([]byte, []int) {
+	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *I128) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// U128 is an unsigned integer of 128 bits.
+//
+// value is the number, most significant byte first, in 16 bytes. An empty
+// value is zero. A reader that finds 32 bytes reads them as a U256 and must
+// reject a number that does not fit in 128 bits.
+type U128 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 16 bytes, or empty for zero.
+	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *U128) Reset() {
+	*x = U128{}
+	mi := &file_numeric_v1_numeric_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *U128) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*U128) ProtoMessage() {}
+
+func (x *U128) ProtoReflect() protoreflect.Message {
+	mi := &file_numeric_v1_numeric_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use U128.ProtoReflect.Descriptor instead.
+func (*U128) Descriptor() ([]byte, []int) {
+	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *U128) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// I256 is a signed integer of 256 bits.
+//
+// value is the number in two's complement, most significant byte first, in
+// 32 bytes. An empty value is zero. A reader that finds 16 bytes reads them
+// as an I128, carrying its sign up.
+type I256 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 32 bytes, or empty for zero.
+	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *I256) Reset() {
+	*x = I256{}
+	mi := &file_numeric_v1_numeric_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *I256) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*I256) ProtoMessage() {}
+
+func (x *I256) ProtoReflect() protoreflect.Message {
+	mi := &file_numeric_v1_numeric_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use I256.ProtoReflect.Descriptor instead.
+func (*I256) Descriptor() ([]byte, []int) {
+	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *I256) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// U256 is an unsigned integer of 256 bits.
+//
+// value is the number, most significant byte first, in 32 bytes. An empty
+// value is zero. A reader that finds 16 bytes reads them as a U128.
+type U256 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 32 bytes, or empty for zero.
+	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *U256) Reset() {
+	*x = U256{}
+	mi := &file_numeric_v1_numeric_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *U256) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*U256) ProtoMessage() {}
+
+func (x *U256) ProtoReflect() protoreflect.Message {
+	mi := &file_numeric_v1_numeric_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use U256.ProtoReflect.Descriptor instead.
+func (*U256) Descriptor() ([]byte, []int) {
+	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *U256) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
 var File_numeric_v1_numeric_proto protoreflect.FileDescriptor
 
 const file_numeric_v1_numeric_proto_rawDesc = "" +
@@ -191,6 +463,16 @@ const file_numeric_v1_numeric_proto_rawDesc = "" +
 	"\aNumeric\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\fR\x05value\"!\n" +
 	"\tNumeric24\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
+	"\x04N128\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
+	"\x04I128\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
+	"\x04U128\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
+	"\x04I256\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
+	"\x04U256\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\fR\x05valueB5Z3github.com/nehemming/numeric/encoding/nproto;nprotob\x06proto3"
 
 var (
@@ -205,10 +487,15 @@ func file_numeric_v1_numeric_proto_rawDescGZIP() []byte {
 	return file_numeric_v1_numeric_proto_rawDescData
 }
 
-var file_numeric_v1_numeric_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_numeric_v1_numeric_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_numeric_v1_numeric_proto_goTypes = []any{
 	(*Numeric)(nil),   // 0: numeric.v1.Numeric
 	(*Numeric24)(nil), // 1: numeric.v1.Numeric24
+	(*N128)(nil),      // 2: numeric.v1.N128
+	(*I128)(nil),      // 3: numeric.v1.I128
+	(*U128)(nil),      // 4: numeric.v1.U128
+	(*I256)(nil),      // 5: numeric.v1.I256
+	(*U256)(nil),      // 6: numeric.v1.U256
 }
 var file_numeric_v1_numeric_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -229,7 +516,7 @@ func file_numeric_v1_numeric_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numeric_v1_numeric_proto_rawDesc), len(file_numeric_v1_numeric_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
