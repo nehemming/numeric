@@ -1,20 +1,9 @@
+// Package checks holds differential tests and benchmarks that compare
+// [github.com/nehemming/numeric] with [github.com/shopspring/decimal].
+//
+// It is a separate module so that the numeric package itself has no
+// dependencies. Shopspring's arbitrary-precision arithmetic is the reference:
+// every numeric result must equal the reference result truncated toward zero
+// at 36 decimal places, be marked inexact exactly when that truncation lost
+// digits, and be an overflow exactly when the reference is out of range.
 package checks
-
-import "github.com/shopspring/decimal"
-
-func sanitizeInput(input string) string {
-	// Normalize input to range ±1e9 with ≤10 decimal digits
-	d, err := decimal.NewFromString(input)
-	if err != nil {
-		return "0"
-	}
-	max := decimal.NewFromFloat(1e9)
-	min := max.Neg()
-	if d.GreaterThan(max) {
-		d = max
-	} else if d.LessThan(min) {
-		d = min
-	}
-	// Limit to 10 decimal places
-	return d.Round(10).String()
-}
