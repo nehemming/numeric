@@ -365,6 +365,35 @@ func (n Numeric) Truncate(places int) Numeric {
 	return Numeric{n.v.Truncate(places)}
 }
 
+// RoundSignificant returns n rounded to the given number of significant
+// digits using mode: 123.456 to two digits is 120, and 0.05049 to two is
+// 0.05. It is Round at the decimal place that many digits below the leading
+// digit of n, and treats marked values, NaN and overflow exactly as Round
+// does. Zero has no leading digit and is returned as it is. Fewer than one
+// digit gives NaN.
+//
+// Rounding up can carry into a new leading digit, as 9.96 to two digits
+// gives 10; the result is then exact to one digit fewer than asked, never
+// more.
+func (n Numeric) RoundSignificant(digits int, mode RoundMode) Numeric {
+	return Numeric{n.v.RoundSignificant(digits, mode)}
+}
+
+// Precision returns the number of significant digits of n: those from its
+// leading digit down to the last decimal place it uses. 12.5 has three, 1200
+// has four, 0.05 has one, and zero has one. The inexact marks are not
+// counted: ~0.333 has the digits it shows. NaN and an overflow have none, and
+// give 0.
+func (n Numeric) Precision() int {
+	return n.v.Precision()
+}
+
+// Scale returns the number of decimal places n uses: one for 12.5, none for
+// 1200, two for 0.05. NaN and an overflow give 0.
+func (n Numeric) Scale() int {
+	return n.v.Scale()
+}
+
 // Floor returns the largest integer not greater than n.
 func (n Numeric) Floor() Numeric {
 	return Numeric{n.v.Floor()}

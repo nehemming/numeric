@@ -874,3 +874,34 @@ func markRank(f uint32) int {
 	}
 	return 1
 }
+
+// digitSpan says where the digits of the magnitude of x lie: top is the power
+// of ten of its leading digit, so 2 for 123.4 and -2 for 0.05, and scale is
+// the number of decimal places it uses, 1 and 2 for those two. ok is false
+// for zero, which has no leading digit. The flags of x are ignored.
+func digitSpan(x []uint32) (top, scale int, ok bool) {
+	whole := len(x) - fracLimbs
+	first := 0
+	for first < len(x) && x[first]&valMask == 0 {
+		first++
+	}
+	if first == len(x) {
+		return 0, 0, false
+	}
+	top = (whole-1-first)*limbDigits - 1
+	for v := x[first] & valMask; v != 0; v /= 10 {
+		top++
+	}
+
+	last := len(x) - 1
+	for x[last]&valMask == 0 {
+		last--
+	}
+	if last >= whole {
+		scale = (last - whole + 1) * limbDigits
+		for v := x[last] & valMask; v%10 == 0; v /= 10 {
+			scale--
+		}
+	}
+	return top, scale, true
+}

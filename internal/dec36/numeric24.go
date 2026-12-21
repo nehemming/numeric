@@ -314,6 +314,62 @@ func (n Numeric24) Truncate(places int) Numeric24 {
 	return n.Round(places, RoundTowards)
 }
 
+// RoundSignificant returns n rounded to the given number of significant
+// digits using mode: 123.456 to two digits is 120, and 0.05049 to two is
+// 0.05. It is Round at the decimal place that many digits below the leading
+// digit of n, and treats marked values, NaN and overflow exactly as Round
+// does. Numeric24Zero has no leading digit and is returned as it is. Fewer than one
+// digit gives NaN.
+//
+// Rounding up can carry into a new leading digit, as 9.96 to two digits
+// gives 10; the result is then exact to one digit fewer than asked, never
+// more.
+func (n Numeric24) RoundSignificant(digits int, mode RoundMode) Numeric24 {
+	if digits < 1 {
+		return Numeric24NaN()
+	}
+	if n.isNaN() || n.HasOverflow() {
+		return n.Round(0, mode)
+	}
+	var x f24
+	n.unpack(&x)
+	top, _, ok := digitSpan(x[:])
+	if !ok {
+		return n
+	}
+	return n.Round(digits-1-top, mode)
+}
+
+// Precision returns the number of significant digits of n: those from its
+// leading digit down to the last decimal place it uses. 12.5 has three, 1200
+// has four, 0.05 has one, and zero has one. The inexact marks are not
+// counted: ~0.333 has the digits it shows. NaN and an overflow have none, and
+// give 0.
+func (n Numeric24) Precision() int {
+	if n.isNaN() || n.HasOverflow() {
+		return 0
+	}
+	var x f24
+	n.unpack(&x)
+	top, scale, ok := digitSpan(x[:])
+	if !ok {
+		return 1
+	}
+	return top + scale + 1
+}
+
+// Scale returns the number of decimal places n uses: one for 12.5, none for
+// 1200, two for 0.05. NaN and an overflow give 0.
+func (n Numeric24) Scale() int {
+	if n.isNaN() || n.HasOverflow() {
+		return 0
+	}
+	var x f24
+	n.unpack(&x)
+	_, scale, _ := digitSpan(x[:])
+	return scale
+}
+
 // Floor returns the largest integer not greater than n.
 func (n Numeric24) Floor() Numeric24 {
 	return n.Round(0, RoundFloor)
