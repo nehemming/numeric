@@ -282,3 +282,5 @@
 // methods, which have pointer receivers, modify the receiver and need the
 // same care as any other write.
 package numeric
+
+//go:generate go run ./internal/gen

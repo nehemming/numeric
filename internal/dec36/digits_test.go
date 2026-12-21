@@ -1,6 +1,7 @@
 package dec36
 
 import (
+	"math"
 	"strings"
 	"testing"
 )
@@ -77,6 +78,15 @@ func TestRoundSignificant(t *testing.T) {
 		{"999999999", 3, RoundHalfUp, "1000000000"},
 		{"0.000000000000000000000000000000000001", 1, RoundAway, "0.000000000000000000000000000000000001"},
 		{"0.000000000000000000000000000000000019", 1, RoundHalfUp, "0.00000000000000000000000000000000002"},
+		// More digits than any value has is all of them, however many are
+		// asked for, on a value below one as on any other.
+		{"0.05", 73, RoundHalfEven, "0.05"},
+		{"0.05", math.MaxInt, RoundHalfEven, "0.05"},
+		{"-0.000000000000000000000000000000000001", math.MaxInt, RoundAway, "-0.000000000000000000000000000000000001"},
+		{"123.456", math.MaxInt, RoundFloor, "123.456"},
+		// As Round at or beyond its last place, a truncated value cannot be
+		// rounded there: what follows its digits is not known.
+		{"~0.05", math.MaxInt, RoundHalfEven, "~~0.05"},
 		{"0", 3, RoundHalfEven, "0"},
 		{"~0", 3, RoundHalfEven, "~0"},
 		{"1", 0, RoundHalfEven, "NaN"},

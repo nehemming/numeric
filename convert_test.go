@@ -201,3 +201,41 @@ func TestIntegerWidths(t *testing.T) {
 		}
 	}
 }
+
+// The text of an n128 overflow says only that a value went beyond 18 whole
+// digits. The 36.36 type cannot place such a value, so it reads the text as
+// NaN, as it does when the value itself is converted; n192, whose whole part
+// is the same size, reads it as an overflow of its own.
+func TestN128OverflowTextAcrossWidths(t *testing.T) {
+	big := n128.FromInt(600_000_000_000_000_000)
+	for _, narrow := range []n128.Numeric{big.Add(big), big.Add(big).Neg(), n128.MustFromString("~<1")} {
+		if !narrow.HasOverflow() {
+			t.Fatalf("%s is not an overflow", narrow)
+		}
+		text := narrow.String()
+		if got, err := n256.FromString(text); err != nil || !got.IsNaN() || !n256.FromN128(narrow).IsNaN() {
+			t.Errorf("n256 read %q as %s (%v) and converts it to %s; want NaN both ways", text, got, err, n256.FromN128(narrow))
+		}
+		var viaText, viaJSON n256.Numeric
+		raw, _ := narrow.MarshalText()
+		if err := viaText.UnmarshalText(raw); err != nil || !viaText.IsNaN() {
+			t.Errorf("n256 UnmarshalText(%q) = %s, %v; want NaN", raw, viaText, err)
+		}
+		raw, _ = narrow.MarshalJSON()
+		if err := viaJSON.UnmarshalJSON(raw); err != nil || !viaJSON.IsNaN() {
+			t.Errorf("n256 UnmarshalJSON(%s) = %s, %v; want NaN", raw, viaJSON, err)
+		}
+		if got, err := n192.FromString(text); err != nil || !got.HasOverflow() || got.Sign() != narrow.Sign() {
+			t.Errorf("n192 read %q as %s (%v); want its own overflow", text, got, err)
+		}
+		if back, err := n128.FromString(text); err != nil || back != narrow {
+			t.Errorf("n128 read %q back as %s (%v)", text, back, err)
+		}
+	}
+	// Digits that are not exactly an overflow's are an overflow of n256.
+	for _, text := range []string{"<999999999999999999.999999999999999998", "<999999999999999999.9999999999999999990000000000000000001", "<99999999999999999.999999999999999999"} {
+		if got, err := n256.FromString(text); err != nil || !got.HasOverflow() {
+			t.Errorf("n256 read %q as %s (%v); want an overflow", text, got, err)
+		}
+	}
+}

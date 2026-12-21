@@ -252,18 +252,26 @@ prefix:
 }
 
 // narrowerLimit reports whether the magnitude z is the largest value of a
-// type narrower than z, which is what the text of that type's overflow holds.
+// type with a smaller whole part than z, which is what the text of that
+// type's overflow holds. There are two such types, both of 18 whole digits:
+// N192, with 36 decimal places, and N128, with 18.
 func narrowerLimit(z []uint32) bool {
 	if len(z) <= len(f192{}) {
 		return false
 	}
 	d := len(z) - len(f192{})
-	for i, v := range z {
-		if (i < d && v != 0) || (i >= d && v != maxLimb) {
+	for i := range d {
+		if z[i] != 0 {
 			return false
 		}
 	}
-	return true
+	for i := d; i < d+4; i++ {
+		if z[i] != maxLimb {
+			return false
+		}
+	}
+	// The last 18 decimal places: all nines from N192, all zeros from N128.
+	return (z[d+4] == maxLimb && z[d+5] == maxLimb) || (z[d+4] == 0 && z[d+5] == 0)
 }
 
 // charError classifies a character that cannot appear where it was found.

@@ -37,6 +37,9 @@ func (n Numeric) RoundSignificant(digits int, mode RoundMode) Numeric {
 	}
 	// The leading digit is Precision digits above the last place in use.
 	top := n.Precision() - n.Scale() - 1
+	// No value has more than 36 digits, and asking for more must not
+	// overflow the subtraction below.
+	digits = min(digits, 36)
 	return n.Round(digits-1-top, mode)
 }
 

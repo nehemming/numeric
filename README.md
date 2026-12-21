@@ -435,6 +435,22 @@ Measured with Go 1.27 on an Apple M4 Pro (`darwin/arm64`). Times are nanoseconds
 
 **Nothing in these tables allocates except where a count is given.** The operations that allocate are the ones that must return a new string or byte slice (`String`, `StringFixed`, `MarshalText`, `MarshalJSON`, `MarshalBinary`), at one allocation each, and each has an `Append` form that allocates nothing.
 
+### At a glance
+
+The core operations on all seven types, side by side. None of them allocates.
+
+| Operation | `n256` | `n192` | `n128` | `u128` | `i128` | `u256` | `i256` |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| `Add` | 2.18 | 1.85 | 2.34 | 1.57 | 1.57 | 1.58 | 1.64 |
+| `Sub` | 2.78 | 2.29 | 2.72 | 1.57 | 1.56 | 1.57 | 1.63 |
+| `Mul` | 6.97 | 4.74 | 4.97 | 1.56 | 2.38 | 1.63 | 3.70 |
+| `Div` | 23.3 | 22.9 | 22.5 | 3.88 | 5.95 | 15.9 | 19.5 |
+| `Cmp` | 1.73 | 1.72 | 1.85 | 1.56 | 1.56 | 1.63 | 1.69 |
+| `FromString` | 27.6 | 27.2 | 28.8 | 23.5 | 24.4 | 26.0 | 27.2 |
+| `AppendText` | 18.2 | 18.0 | 18.2 | 29.5 | 30.8 | 34.2 | 35.8 |
+
+The integer `Div` is a 97-bit value by a one-word divisor, and the integer text is 30 digits. The sections below give every operation measured.
+
 ### Decimal types
 
 | Operation | `n256` | `n192` | `n128` | Allocations |

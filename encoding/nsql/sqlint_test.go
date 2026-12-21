@@ -1,9 +1,12 @@
 package nsql_test
 
 import (
+	"bytes"
 	"database/sql/driver"
+	"encoding/gob"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/nehemming/numeric/encoding/nsql"
@@ -95,6 +98,41 @@ func TestIntegerColumns(t *testing.T) {
 	if string(text) != "-5" || len(empty) != 0 || fromText.UnmarshalText(text) != nil || fromText != in.A ||
 		fromText.UnmarshalText(empty) != nil || fromText.Valid || fromText.UnmarshalText([]byte("x")) == nil {
 		t.Errorf("text: %q and %q, read back as %v", text, empty, fromText)
+	}
+
+	// Text, binary and gob keep Valid, and an invalid value prints as null.
+	if got, _ := in.B.AppendText([]byte("x")); string(got) != "x" {
+		t.Errorf("AppendText of an invalid value appended %q", got)
+	}
+	if got := fmt.Sprintf("%v|%d|%s", in.B, in.B, in.B.String()); got != "null|null|null" {
+		t.Errorf("an invalid value prints as %q", got)
+	}
+	bin, _ := in.A.MarshalBinary()
+	nul, _ := in.B.MarshalBinary()
+	var fromBin sqli128.NullIntVal
+	if len(bin) != i128.Size || len(nul) != 1 || fromBin.UnmarshalBinary(bin) != nil || fromBin != in.A ||
+		fromBin.UnmarshalBinary(nul) != nil || fromBin.Valid || !fromBin.IsZero() ||
+		fromBin.UnmarshalBinary([]byte{1, 2}) == nil || fromBin.Valid {
+		t.Errorf("binary: %x and %x, read back as %v", bin, nul, fromBin)
+	}
+	var wire bytes.Buffer
+	var fromGob row
+	if err := gob.NewEncoder(&wire).Encode(in); err != nil {
+		t.Fatal(err)
+	}
+	if err := gob.NewDecoder(&wire).Decode(&fromGob); err != nil || fromGob != in {
+		t.Errorf("gob read back as %+v (%v)", fromGob, err)
+	}
+	for _, v := range []interface {
+		MarshalBinary() ([]byte, error)
+		Value() (driver.Value, error)
+	}{
+		sqlu128.NullUIntVal{}, sqli256.NullIntVal{}, sqlu256.NullUIntVal{},
+	} {
+		b, _ := v.MarshalBinary()
+		if val, _ := v.Value(); len(b) != 1 || val != nil {
+			t.Errorf("%T: invalid value is %x in binary and %v in SQL", v, b, val)
+		}
 	}
 
 	// The wider pair.

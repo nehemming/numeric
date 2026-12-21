@@ -335,6 +335,9 @@ func (n Numeric) RoundSignificant(digits int, mode RoundMode) Numeric {
 	if !ok {
 		return n
 	}
+	// No value has more digits than the type holds, and asking for more
+	// must not overflow the subtraction below.
+	digits = min(digits, len(x)*limbDigits)
 	return n.Round(digits-1-top, mode)
 }
 

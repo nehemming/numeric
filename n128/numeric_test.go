@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/rand"
 	"strings"
 	"testing"
@@ -308,6 +309,9 @@ func TestDigits(t *testing.T) {
 		{"~0.333333333333333333", 30, n128.RoundAway, "0.333333333333333334"},
 		{"~0.033333333333333333", 17, n128.RoundHalfEven, "~~0.033333333333333333"},
 		{"~~2.5", 1, n128.RoundHalfEven, "~~2"},
+		{"0.05", math.MaxInt, n128.RoundHalfEven, "0.05"},
+		{"-0.000000000000000001", math.MaxInt, n128.RoundAway, "-0.000000000000000001"},
+		{"123.456", math.MaxInt, n128.RoundFloor, "123.456"},
 		{"999999999999999999", 1, n128.RoundAway, "<999999999999999999.999999999999999999"},
 	} {
 		if got := must(t, tt.in).RoundSignificant(tt.digits, tt.mode).String(); got != tt.want {

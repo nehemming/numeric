@@ -17,6 +17,7 @@ package sqli256
 import (
 	"database/sql/driver"
 	"fmt"
+	"io"
 
 	"github.com/nehemming/numeric/encoding/nsql"
 	"github.com/nehemming/numeric/i256"
@@ -25,6 +26,9 @@ import (
 // ErrCannotCoerceScannedType is returned when Scan is given a value of a type
 // it cannot turn into a number.
 const ErrCannotCoerceScannedType = nsql.ErrCannotCoerceScannedType
+
+// nullBinary is the binary form of an invalid nullable value.
+const nullBinary = 0
 
 // IntVal is an i256.Int for a column that is NOT NULL. Scanning NULL into it
 // is an error.
@@ -105,11 +109,29 @@ func (iv NullIntVal) Value() (driver.Value, error) {
 	if !iv.Valid {
 		return nil, nil //nolint:nilnil // NULL is a nil value and no error
 	}
-	return iv.String(), nil
+	return iv.Int.String(), nil
 }
 
 // OrNull returns the value as it is. See IntVal.OrNull.
 func (iv NullIntVal) OrNull() NullIntVal { return iv }
+
+// String returns the number in decimal, or "null" if the value is invalid.
+func (iv NullIntVal) String() string {
+	if !iv.Valid {
+		return "null"
+	}
+	return iv.Int.String()
+}
+
+// Format implements fmt.Formatter. An invalid value prints as "null" under
+// every verb; otherwise the number is formatted as it would be on its own.
+func (iv NullIntVal) Format(f fmt.State, verb rune) {
+	if !iv.Valid {
+		_, _ = io.WriteString(f, "null")
+		return
+	}
+	iv.Int.Format(f, verb)
+}
 
 // MarshalJSON implements json.Marshaler. An invalid value is JSON null.
 func (iv NullIntVal) MarshalJSON() ([]byte, error) {
@@ -140,6 +162,43 @@ func (iv NullIntVal) MarshalText() ([]byte, error) {
 		return []byte{}, nil
 	}
 	return iv.Int.MarshalText()
+}
+
+// AppendText implements encoding.TextAppender. An invalid value appends
+// nothing.
+func (iv NullIntVal) AppendText(b []byte) ([]byte, error) {
+	if !iv.Valid {
+		return b, nil
+	}
+	return iv.Int.AppendText(b)
+}
+
+// MarshalBinary implements encoding.BinaryMarshaler. An invalid value is a
+// single zero byte, which is not the length of any number.
+func (iv NullIntVal) MarshalBinary() ([]byte, error) {
+	return iv.AppendBinary(nil)
+}
+
+// AppendBinary implements encoding.BinaryAppender.
+func (iv NullIntVal) AppendBinary(b []byte) ([]byte, error) {
+	if !iv.Valid {
+		return append(b, nullBinary), nil
+	}
+	return iv.Int.AppendBinary(b)
+}
+
+// UnmarshalBinary implements encoding.BinaryUnmarshaler. On error the
+// receiver is left unchanged.
+func (iv *NullIntVal) UnmarshalBinary(data []byte) error {
+	if len(data) == 1 && data[0] == nullBinary {
+		iv.Int, iv.Valid = i256.Int{}, false
+		return nil
+	}
+	if err := iv.Int.UnmarshalBinary(data); err != nil {
+		return err
+	}
+	iv.Valid = true
+	return nil
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler. Empty text leaves the

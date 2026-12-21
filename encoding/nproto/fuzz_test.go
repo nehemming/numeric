@@ -23,6 +23,8 @@ func FuzzBinaryMessage(f *testing.F) {
 		f.Add(wire)
 		wire, _ = proto.Marshal(nproto.NewN192(n.N192()))
 		f.Add(wire)
+		wire, _ = proto.Marshal(nproto.NewN128(n.N128()))
+		f.Add(wire)
 	}
 	f.Add([]byte{})
 	f.Add([]byte{0x0A, 0x00})
@@ -41,7 +43,7 @@ func checkBinary(t *testing.T, value []byte) {
 	t.Helper()
 	n, err := (&nproto.N256{Value: value}).AsN256()
 	v192, err192 := (&nproto.N192{Value: value}).AsN192()
-	wantErr := len(value) != 0 && len(value) != 24 && len(value) != 32
+	wantErr := len(value) != 0 && len(value) != 16 && len(value) != 24 && len(value) != 32
 	if wantErr && (err == nil || err192 == nil) {
 		t.Fatalf("%d bytes accepted: %v, %v", len(value), err, err192)
 	}
@@ -66,6 +68,11 @@ func checkBinary(t *testing.T, value []byte) {
 	}
 	// The two readers agree wherever the narrow type can hold the value.
 	switch len(value) {
+	case 16:
+		v128, err := (&nproto.N128{Value: value}).AsN128()
+		if err != nil || n.String() != numeric.FromN128(v128).String() || v192.String() != numeric.N192FromN128(v128).String() {
+			t.Fatalf("%x: 16 bytes read as %s by N256, %s by N192 and %s by N128 (%v)", value, n, v192, v128, err)
+		}
 	case 24:
 		if n.String() != numeric.FromN192(v192).String() {
 			t.Fatalf("%x: 24 bytes read as %s by Numeric and %s by N192", value, n, v192)
