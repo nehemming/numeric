@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/nehemming/numeric"
+	"github.com/nehemming/numeric/n128"
+	"github.com/nehemming/numeric/u256"
 )
 
 // The README shows short samples with the value each line gives. This test
@@ -96,12 +98,56 @@ func TestReadmeSamples(t *testing.T) {
 		t.Errorf("README: Int64 of 1234.5 gives %d %v", v, ok)
 	}
 
-	// The compact type.
+	// Significant digits, and settling to a currency's places.
+	is("RoundSignificant", numeric.MustFromString("123456.789").RoundSignificant(3, numeric.RoundHalfEven), "123000")
+	btc := numeric.MustFromString("0.123456789").Div(numeric.FromInt(7))
+	is("satoshis", btc.Round(8, numeric.RoundHalfEven), "0.01763668")
+	if !btc.IsTruncated() || !btc.Round(8, numeric.RoundHalfEven).IsExact() {
+		t.Error("README: a division rounded to eight places should be exact")
+	}
+	usd := numeric.MustFromString("1234.5678")
+	is("cents", usd.Round(2, numeric.RoundHalfEven), "1234.57")
+	if usd.Precision() != 8 || usd.Scale() != 4 {
+		t.Errorf("README: 1234.5678 has precision %d and scale %d", usd.Precision(), usd.Scale())
+	}
+	product := numeric.FromInt(1).Div(numeric.FromInt(3)).Mul(numeric.FromInt(3))
+	is("(1/3)*3 rounded", product.Round(8, numeric.RoundHalfEven), "~~1")
+	is("(1/3)*3 rounded and accepted", product.Round(8, numeric.RoundHalfEven).AsExact(), "1")
+
+	// The two ways in: the names of the parent package are the types of the
+	// packages themselves.
+	func(n128.Numeric, u256.Int) {}(numeric.N128MustFromString("19.99"), numeric.U256MustFromString("1000000"))
+	is("n128 on its own", n128.MustFromString("19.99").Mul(n128.FromInt(3)), "59.97")
+
+	// The narrower decimal types.
 	px := numeric.N192MustFromString("101.37")
 	is("N192Sum", numeric.N192Sum(px, px), "202.74")
 	wide := numeric.FromN192(px)
 	is("widening", wide, "101.37")
 	is("narrowing", wide.N192(), "101.37")
+	is("narrowing to 16 bytes", wide.N128(), "101.37")
+	is("narrowing past the 18th place", numeric.MustFromString("0.1234567890123456789").N128(), "~0.123456789012345678")
+
+	// Integers.
+	wei := numeric.U256MustFromString("1000000000000000000")
+	balance, ok := wei.Mul(numeric.U256FromUint64(250))
+	if balance.String() != "250000000000000000000" || !ok {
+		t.Errorf("README: 250 tokens is %s, %v", balance, ok)
+	}
+	if _, ok := numeric.U256MaxValue().Add(numeric.U256One()); ok {
+		t.Error("README: one past the largest value is in range")
+	}
+	if q, ok := balance.Div(numeric.U256Zero()); ok || !q.IsZero() {
+		t.Errorf("README: division by zero gives %s, %v", q, ok)
+	}
+	if sum, _ := balance.Add(wei); balance.WrappingAdd(wei) != sum {
+		t.Error("README: WrappingAdd differs from Add where the sum fits")
+	}
+	units, ok := numeric.MustFromString("1234.99").U256()
+	if units.String() != "1234" || !ok {
+		t.Errorf("README: the whole part of 1234.99 is %s, %v", units, ok)
+	}
+	is("FromU256", numeric.FromU256(units), "1234")
 	if !numeric.MustFromString("1e20").N192().HasOverflow() {
 		t.Error("README: narrowing a value that does not fit is not an overflow")
 	}

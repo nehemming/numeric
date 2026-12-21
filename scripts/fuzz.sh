@@ -26,6 +26,9 @@ for target in FuzzParse FuzzArithmetic FuzzRound FuzzBinary FuzzPow FuzzMarks Fu
 done
 fuzz n128 FuzzParse
 fuzz n128 FuzzBinary
+for pkg in u128 i128 u256 i256; do
+	fuzz "$pkg" FuzzParse
+done
 fuzz checks FuzzAgainstShopspring
 fuzz encoding/nproto FuzzBinaryMessage
 fuzz encoding/nproto FuzzDecimal

@@ -8,7 +8,7 @@ dependencies.
 Shopspring's decimal is widely used, mature and arbitrary-precision, which
 makes it a good reference. `numeric` trades the unbounded range for fixed-size
 values that never allocate. If you need more than 36 digits either side of the
-decimal point (18 before it for `Numeric24`), use shopspring.
+decimal point (18 before it for `N192` and `N128`), use shopspring.
 
 ## What is checked
 
@@ -24,7 +24,7 @@ out of range. The comparison is exact, not approximate.
 | `TestFloatConversion` | both libraries choose the same decimal for a `float64` |
 | `FuzzAgainstShopspring` | the same comparison on arbitrary text |
 
-Both `Numeric` and `Numeric24` are tested. Shopspring has no half-down
+Both `Numeric` and `N192` are tested. Shopspring has no half-down
 rounding mode, and nothing like the overflow and inexact marks; half-down
 rounding, and every rule about marked values, is covered by the `math/big`
 tests in the main module.
@@ -83,11 +83,11 @@ go test -run '^$' -bench . -benchmem
 ```
 
 Go 1.27, Apple M4 Pro, `darwin/arm64`. Times are nanoseconds per operation.
-`numeric` makes no allocations in any of these except where the table says
+`numeric` makes no allocations in any of these except where the table gives a count
 so: `String` and `StringFixed` return a new string, and `json.Marshal`
 allocates the document it returns.
 
-| Operation | Inputs | shopspring ns | shopspring allocs | `Numeric` ns | `Numeric24` ns | `Numeric` speed-up |
+| Operation | Inputs | shopspring ns | shopspring allocs | `Numeric` ns | `N192` ns | `Numeric` speed-up |
 |---|---|--:|--:|--:|--:|--:|
 | add | `1`, `2` | 20.5 | 2 | 2.35 | 2.23 | 8.7x |
 | add | `123.456`, `-654.321` | 18.2 | 2 | 2.97 | 2.57 | 6.1x |

@@ -9,6 +9,62 @@ is now checked against `math/big` and against shopspring/decimal. See
 [pull request 1](https://github.com/nehemming/numeric/pull/1) for the review and the
 findings behind each change.
 
+### One package per type, named by size in bits
+
+Each type now has a package of its own, and the packages have the same names
+inside as each other. The parent package `numeric` has every type as an
+alias, so a program that used it keeps working once the names below are
+changed.
+
+| Package | Type | In the parent package | What it is |
+|---|---|---|---|
+| `n256` | `n256.Numeric` | `Numeric`, `N256` | 32 bytes, 36 digits either side of the point |
+| `n192` | `n192.Numeric` | `N192` | 24 bytes, 18 digits before the point and 36 after |
+| `n128` | `n128.Numeric` | `N128` | **new**: 16 bytes, 18 digits either side of the point |
+| `i128`, `u128` | `Int` | `I128`, `U128` | **new**: signed and unsigned integers of 128 bits |
+| `i256`, `u256` | `Int` | `I256`, `U256` | **new**: signed and unsigned integers of 256 bits |
+
+The 24-byte type is renamed for its size in bits, as `float64` is named:
+
+| Before | Now |
+|---|---|
+| `numeric.Numeric24` | `numeric.N192`, or `n192.Numeric` |
+| `Numeric24FromString`, `Numeric24Sum` and the other `Numeric24` functions | the same name with the prefix `N192`: `N192FromString`, `N192Sum` |
+| `n.Numeric24()` | `n.N192()` |
+| `x.Numeric()`, on a `Numeric24` | `numeric.FromN192(x)` |
+| `nsql.NumericVal`, `NumericStr`, `NullNumericVal`, `NullNumericStr` | the same names in `encoding/nsql/sqln256` |
+| `nsql.Numeric24Val`, `Numeric24Str`, `NullNumeric24Val`, `NullNumeric24Str` | `NumericVal`, `NumericStr`, `NullNumericVal`, `NullNumericStr` in `encoding/nsql/sqln192` |
+| `numeric.Zero`, a variable | `numeric.Zero()`, a function |
+| `%#v` prints `Numeric(1.5)` | `%#v` prints `n256.Numeric(1.5)` |
+
+The public packages have no package-level variables. The errors are constants,
+still matched with `errors.Is`.
+
+### Added since the review
+
+- **`n128`**, a 16-byte decimal with 18 digits either side of the decimal
+  point: half the size of `n256`, with the same methods and the same marks.
+  A truncated value is one cut short at the 18th place.
+- **`i128`, `u128`, `i256` and `u256`**, wide integers. Arithmetic is checked:
+  each operation returns its result and whether it is in range, and the
+  `Wrapping` methods return the wrapped result alone. Division by zero
+  returns zero and `false`, and does not panic.
+- **Conversions** between every decimal type and every integer type. `I128()`,
+  `U128()`, `I256()` and `U256()` give a decimal's whole part, cut toward
+  zero, and whether it fitted; `FromI128` and the rest go the other way.
+- **`RoundSignificant(digits, mode)`** rounds to a number of significant
+  digits. **`Precision()`** reports the significant digits of a value and
+  **`Scale()`** the decimal places it uses.
+- **Database adapters for every type**, one package each under
+  `encoding/nsql`. `OrNull()` stores a value that is NaN, overflowed or
+  inexact as `NULL`, chosen per statement, where the default is an error.
+  The nullable adapters hold a `Valid` flag and no pointer.
+- **Protocol buffer messages** `N128`, `I128`, `U128`, `I256` and `U256`, and
+  `google.type.Decimal` conversions for each. The existing messages are
+  unchanged on the wire.
+- **A README in each package**, with the type's layout in memory, and a
+  runnable example for every function and method.
+
 ### `Numeric` is now the 36.36 type
 
 `Numeric` used to be 24 bytes with 18 digits before the decimal point. It is

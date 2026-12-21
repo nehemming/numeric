@@ -240,6 +240,26 @@ func BandFunc[T any](dst, items []T, band func(Numeric) Numeric, price func(*T) 
 	return n256.BandFunc(dst, items, band, price, merge)
 }
 
+// FromI128 returns the integer v as a Numeric. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I128. See n256.FromI128.
+func FromI128(v I128) Numeric { return n256.FromI128(v) }
+
+// FromU128 returns the integer v as a Numeric. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U128. See n256.FromU128.
+func FromU128(v U128) Numeric { return n256.FromU128(v) }
+
+// FromI256 returns the integer v as a Numeric. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I256. See n256.FromI256.
+func FromI256(v I256) Numeric { return n256.FromI256(v) }
+
+// FromU256 returns the integer v as a Numeric. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U256. See n256.FromU256.
+func FromU256(v U256) Numeric { return n256.FromU256(v) }
+
 // FromN192 returns x as a Numeric. The conversion of a finite value is always
 // exact and keeps its inexact marks. The reverse is the method N192 of a
 // Numeric. See n256.FromN192.
@@ -372,6 +392,36 @@ func N256BandFunc[T any](dst, items []T, band func(N256) N256, price func(*T) *N
 	return n256.BandFunc(dst, items, band, price, merge)
 }
 
+// N256FromI128 returns the integer v as a N256. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I128. See n256.FromI128.
+func N256FromI128(v I128) N256 { return n256.FromI128(v) }
+
+// N256FromU128 returns the integer v as a N256. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U128. See n256.FromU128.
+func N256FromU128(v U128) N256 { return n256.FromU128(v) }
+
+// N256FromI256 returns the integer v as a N256. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I256. See n256.FromI256.
+func N256FromI256(v I256) N256 { return n256.FromI256(v) }
+
+// N256FromU256 returns the integer v as a N256. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U256. See n256.FromU256.
+func N256FromU256(v U256) N256 { return n256.FromU256(v) }
+
+// N256FromN192 returns x as a N256. The conversion of a finite value is
+// always exact and keeps its inexact marks. The reverse is the method N192.
+// See n256.FromN192.
+func N256FromN192(x N192) N256 { return n256.FromN192(x) }
+
+// N256FromN128 returns x as a N256. The conversion of a finite value is
+// always exact and keeps its inexact marks. The reverse is the method N128.
+// See n256.FromN128.
+func N256FromN128(x N128) N256 { return n256.FromN128(x) }
+
 // N192Zero returns the number zero, which is also the zero value of N192.
 func N192Zero() N192 { return N192{} }
 
@@ -494,6 +544,31 @@ func N192BandFunc[T any](dst, items []T, band func(N192) N192, price func(*T) *N
 	return n192.BandFunc(dst, items, band, price, merge)
 }
 
+// N192FromI128 returns the integer v as a N192. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I128. See n192.FromI128.
+func N192FromI128(v I128) N192 { return n192.FromI128(v) }
+
+// N192FromU128 returns the integer v as a N192. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U128. See n192.FromU128.
+func N192FromU128(v U128) N192 { return n192.FromU128(v) }
+
+// N192FromI256 returns the integer v as a N192. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I256. See n192.FromI256.
+func N192FromI256(v I256) N192 { return n192.FromI256(v) }
+
+// N192FromU256 returns the integer v as a N192. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U256. See n192.FromU256.
+func N192FromU256(v U256) N192 { return n192.FromU256(v) }
+
+// N192FromN128 returns x as a N192. The conversion of a finite value is
+// always exact and keeps its inexact marks. The reverse is the method N128.
+// See n192.FromN128.
+func N192FromN128(x N128) N192 { return n192.FromN128(x) }
+
 // N128Zero returns the number zero, which is also the zero value of N128.
 func N128Zero() N128 { return N128{} }
 
@@ -615,6 +690,26 @@ func N128Band[T any](dst, items []T, step N128, mode RoundMode, price func(*T) *
 func N128BandFunc[T any](dst, items []T, band func(N128) N128, price func(*T) *N128, merge func(band, item *T)) []T {
 	return n128.BandFunc(dst, items, band, price, merge)
 }
+
+// N128FromI128 returns the integer v as a N128. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I128. See n128.FromI128.
+func N128FromI128(v I128) N128 { return n128.FromI128(v) }
+
+// N128FromU128 returns the integer v as a N128. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U128. See n128.FromU128.
+func N128FromU128(v U128) N128 { return n128.FromU128(v) }
+
+// N128FromI256 returns the integer v as a N128. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I256. See n128.FromI256.
+func N128FromI256(v I256) N128 { return n128.FromI256(v) }
+
+// N128FromU256 returns the integer v as a N128. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U256. See n128.FromU256.
+func N128FromU256(v U256) N128 { return n128.FromU256(v) }
 
 // I128 is i128.Int: a signed integer of 128 bits.
 type I128 = i128.Int

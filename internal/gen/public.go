@@ -692,10 +692,28 @@ func %sBandFunc[T any](dst, items []T, band func(%s) %s, price func(*T) *%s, mer
 
 `, prefix, d.pkg, prefix, typ, typ, d.pkg, prefix, prefix, d.pkg, prefix, typ, typ, typ, d.pkg)
 
+	// From each integer type. The reverse is a method, which the alias has.
+	for _, n := range integers {
+		up := strings.ToUpper(n)
+		fmt.Fprintf(b, `// %[1]sFrom%[2]s returns the integer v as a %[3]s. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method %[2]s. See %[4]s.From%[2]s.
+func %[1]sFrom%[2]s(v %[2]s) %[3]s { return %[4]s.From%[2]s(v) }
+
+`, prefix, up, typ, d.pkg)
+	}
+
 	for _, n := range d.narrower {
 		up := strings.ToUpper(n)
 		if prefix != "" {
-			continue // the conversion is written once, with the default names
+			// From a narrower decimal to this one.
+			fmt.Fprintf(b, `// %[1]sFrom%[2]s returns x as a %[3]s. The conversion of a finite value is
+// always exact and keeps its inexact marks. The reverse is the method %[2]s.
+// See %[4]s.From%[2]s.
+func %[1]sFrom%[2]s(x %[2]s) %[3]s { return %[4]s.From%[2]s(x) }
+
+`, prefix, up, typ, d.pkg)
+			continue
 		}
 		fmt.Fprintf(b, `// From%s returns x as a Numeric. The conversion of a finite value is always
 // exact and keeps its inexact marks. The reverse is the method %s of a

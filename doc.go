@@ -1,18 +1,44 @@
-// Package numeric provides exact decimal fixed-point numbers that never
-// allocate.
+// Package numeric provides exact decimal fixed-point numbers and wide
+// integers that never allocate.
 //
-// Two types are provided. They differ only in range:
+// Each type has a package of its own, named for its size in bits, and this
+// package gathers them in one place:
 //
-//	Numeric    32 bytes   36 digits before the point, 36 after
-//	Numeric24  24 bytes   18 digits before the point, 36 after
+//	Numeric, N256  n256.Numeric  32 bytes  36 digits before the point, 36 after
+//	N192           n192.Numeric  24 bytes  18 digits before the point, 36 after
+//	N128           n128.Numeric  16 bytes  18 digits before the point, 18 after
+//	I128           i128.Int      16 bytes  signed integer of 128 bits
+//	U128           u128.Int      16 bytes  unsigned integer of 128 bits
+//	I256           i256.Int      32 bytes  signed integer of 256 bits
+//	U256           u256.Int      32 bytes  unsigned integer of 256 bits
 //
-// Numeric is the one to reach for. Numeric24 is the compact form, for values
-// known to stay below 1e18; its package-level functions carry the type name
-// (Numeric24FromString, Numeric24Sum and so on) and it converts to and from
-// Numeric with the Numeric and Numeric24 methods. Everything below applies
-// to both.
+// The names here are aliases, so a numeric.N128 is an n128.Numeric and the
+// two can be mixed freely. The functions of the default type have plain
+// names (FromString, Sum) and those of the others carry the type as a
+// prefix (N128FromString, U256Sum).
 //
-// Both are plain comparable values whose zero value is the number zero. Every
+// There are two ways to use the module, and both are meant. A program that
+// works with several types imports this package and has them side by side.
+// A program that works with one imports that type's package, where every
+// type is called Numeric or Int and every function has its plain name:
+//
+//	import dec "github.com/nehemming/numeric/n128"
+//
+// It can then move to another type by changing that line. The README of
+// each package gives the type's exact layout in memory.
+//
+// Numeric is the decimal to reach for when in doubt. N192 keeps the 36
+// decimal places in less memory for values known to stay below 1e18, and
+// N128 is two machine words, with the 18 decimal places that currency
+// amounts need. The decimal types convert to and from each other, and to
+// and from the integers, which give a decimal's whole part.
+//
+// The rest of this page is about the decimal types, and applies to all
+// three; where it says 36 decimal places, read 18 for N128. The integers
+// are documented in their own packages: their arithmetic is checked, each
+// operation returning its result and whether it is the true one.
+//
+// All are plain comparable values whose zero value is the number zero. Every
 // arithmetic, comparison, rounding and parsing operation works on the stack.
 // Only the methods that must return a new string or byte slice allocate, and
 // String, StringFixed, MarshalText and MarshalBinary each have an Append form
@@ -219,15 +245,16 @@
 // JSON number, and a JSON null leaves the receiver unchanged. MarshalJSONTo
 // writes the same string straight into a jsontext.Encoder without
 // allocating; encoding/json and encoding/json/v2 both use it. MarshalBinary
-// produces a fixed-size form of 32 bytes, or 24 for Numeric24.
+// produces a fixed-size form of 32 bytes, 24 for N192 and 16 for N128.
 // UnmarshalBinary rejects any input of the wrong length or with a field out
 // of range, and brings the remaining oddities, such as a negative exact zero,
-// to the one representation their value has. The nsql subpackage adapts both
-// types to database/sql.
+// to the one representation their value has. The packages under
+// encoding/nsql adapt every type to database/sql, and the encoding/nproto
+// module to protocol buffers.
 //
 // # Formatting
 //
-// Both types implement fmt.Formatter. %v, %s and %q write the same text as
+// Every type implements fmt.Formatter. %v, %s and %q write the same text as
 // String, padded to a width if one is given. %d writes the whole part and %f
 // rounds half away from zero to its precision; both are exact, never passing
 // through a float, and honour the usual flags. %e and %g format the nearest
@@ -243,9 +270,10 @@
 // same encodings everywhere. On amd64 and arm64 a value is held as 64-bit
 // words, which Go passes in registers, and the common operations work on
 // those words directly. On every other platform, and wherever the build tag
-// numeric_portable is set, a value is held as an array of 32-bit limbs.
-// Either way a Numeric is 32 bytes and a Numeric24 is 24, and each form is
-// held to the same tests.
+// numeric_portable is set, a Numeric or an N192 is held as an array of
+// 32-bit limbs. Either way a Numeric is 32 bytes and an N192 is 24, and each
+// form is held to the same tests. An N128 and the integers are 64-bit words
+// everywhere.
 //
 // # Concurrency
 //

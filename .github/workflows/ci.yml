@@ -69,6 +69,9 @@ jobs:
           for target in FuzzParse FuzzBinary; do
             go test -run '^$' -fuzz "^${target}\$" -fuzztime 20s ./n128
           done
+          for pkg in u128 i128 u256 i256; do
+            go test -run '^$' -fuzz '^FuzzParse$' -fuzztime 10s "./$pkg"
+          done
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
