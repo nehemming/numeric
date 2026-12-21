@@ -11,7 +11,7 @@ total, ok := unit.Mul(u128.FromUint64(250))         // 250000000000000000000, tr
 
 | | |
 |---|---|
-| Type | `u128.Int` |
+| Type | `u128.UInt` |
 | Size | 16 bytes |
 | Smallest value | 0 |
 | Largest value | 2<sup>128</sup> − 1 (340,282,366,920,938,463,463,374,607,431,768,211,455, 39 digits) |
@@ -40,7 +40,7 @@ total, ok := u128.Sum(xs...)
 
 ## Using it under your own name
 
-Every integer package calls its type `Int` and has the same functions. Import the one you want under a name of your own and the choice of type is one line of your program:
+The unsigned integer packages call their type `UInt`, the signed ones `Int`, and all four have the same functions. Import the one you want under a name of your own and the choice of type is one line of your program:
 
 ```go
 import wide "github.com/nehemming/numeric/u128"
@@ -52,7 +52,7 @@ To move to another type later, such as [`u256`](../u256), change the import path
 
 ## Memory layout
 
-An `Int` is two 64-bit words, 16 bytes, with no pointers.
+A `UInt` is two 64-bit words, 16 bytes, with no pointers.
 
 ```
 word 0 (hi)  | bits 127 … 64 of the number |
@@ -68,7 +68,7 @@ Each word is stored in the byte order of the machine, so on a little-endian mach
 - `AppendBinary` and `MarshalBinary` write 16 bytes: the number, most significant byte first. It is the same on every platform, and the encodings sort as the numbers do. `UnmarshalBinary` accepts exactly 16 bytes.
 - `String`, `AppendText` and `MarshalText` write decimal digits. `FromString` and `Parse` read digits after an optional sign and refuse anything else: no spaces, no decimal point, no exponent, no `0x`.
 - JSON carries the value as a string, so that no reader loses digits by taking it for a float. A bare JSON number is accepted on input.
-- `fmt` verbs `%v`, `%s`, `%d`, `%x`, `%X` and `%q` work with width and the usual flags; `%#v` prints `u128.Int(…)`.
+- `fmt` verbs `%v`, `%s`, `%d`, `%x`, `%X` and `%q` work with width and the usual flags; `%#v` prints `u128.UInt(…)`.
 
 ## Conversions
 

@@ -112,7 +112,7 @@ func (x *U128) AsU128() (numeric.U128, error) {
 		_ = other.UnmarshalBinary(b) // the length is right
 		v, ok := other.U128()
 		if !ok {
-			return numeric.U128{}, fmt.Errorf("%w: %s as u128.Int", numeric.ErrIntegerOutOfRange, other)
+			return numeric.U128{}, fmt.Errorf("%w: %s as u128.UInt", numeric.ErrIntegerOutOfRange, other)
 		}
 
 		return v, nil

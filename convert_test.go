@@ -74,9 +74,9 @@ func TestDecimalsToIntegers(t *testing.T) {
 			text   string
 			finite bool
 			i1     func() (i128.Int, bool)
-			u1     func() (u128.Int, bool)
+			u1     func() (u128.UInt, bool)
 			i2     func() (i256.Int, bool)
-			u2     func() (u256.Int, bool)
+			u2     func() (u256.UInt, bool)
 		}{
 			{a.String(), !a.IsNaN() && !a.HasOverflow(), a.I128, a.U128, a.I256, a.U256},
 			{b.String(), !b.IsNaN() && !b.HasOverflow(), b.I128, b.U128, b.I256, b.U256},

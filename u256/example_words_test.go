@@ -12,7 +12,7 @@ func ExampleFromWords() {
 	// Output: 18446744073709551616
 }
 
-func ExampleInt_Words() {
+func ExampleUInt_Words() {
 	fmt.Println(u256.MustFromString("18446744073709551617").Words())
 	// Output: [0 0 1 1]
 }
@@ -24,7 +24,7 @@ func ExampleFromU128() {
 }
 
 // Narrowing says whether the value fitted.
-func ExampleInt_U128() {
+func ExampleUInt_U128() {
 	v, ok := u256.FromUint64(42).U128()
 	_, fits := u256.MaxValue().U128()
 	fmt.Println(v, ok, fits)

@@ -24,9 +24,9 @@ func TestNullableSizes(t *testing.T) {
 		"sqln192.NullNumericVal": {unsafe.Sizeof(sqln192.NullNumericVal{}), unsafe.Sizeof(sqln192.NumericVal{}), unsafe.Alignof(sqln192.NumericVal{})},
 		"sqln128.NullNumericVal": {unsafe.Sizeof(sqln128.NullNumericVal{}), unsafe.Sizeof(sqln128.NumericVal{}), unsafe.Alignof(sqln128.NumericVal{})},
 		"sqli128.NullIntVal":     {unsafe.Sizeof(sqli128.NullIntVal{}), unsafe.Sizeof(sqli128.IntVal{}), unsafe.Alignof(sqli128.IntVal{})},
-		"sqlu128.NullIntVal":     {unsafe.Sizeof(sqlu128.NullIntVal{}), unsafe.Sizeof(sqlu128.IntVal{}), unsafe.Alignof(sqlu128.IntVal{})},
+		"sqlu128.NullUIntVal":    {unsafe.Sizeof(sqlu128.NullUIntVal{}), unsafe.Sizeof(sqlu128.UIntVal{}), unsafe.Alignof(sqlu128.UIntVal{})},
 		"sqli256.NullIntVal":     {unsafe.Sizeof(sqli256.NullIntVal{}), unsafe.Sizeof(sqli256.IntVal{}), unsafe.Alignof(sqli256.IntVal{})},
-		"sqlu256.NullIntVal":     {unsafe.Sizeof(sqlu256.NullIntVal{}), unsafe.Sizeof(sqlu256.IntVal{}), unsafe.Alignof(sqlu256.IntVal{})},
+		"sqlu256.NullUIntVal":    {unsafe.Sizeof(sqlu256.NullUIntVal{}), unsafe.Sizeof(sqlu256.UIntVal{}), unsafe.Alignof(sqlu256.UIntVal{})},
 	} {
 		if c[0] != c[1]+c[2] {
 			t.Errorf("%s is %d bytes, for a number of %d aligned to %d", name, c[0], c[1], c[2])

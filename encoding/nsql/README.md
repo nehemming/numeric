@@ -8,9 +8,9 @@
 | `n192.Numeric` | `encoding/nsql/sqln192` | the same four |
 | `n128.Numeric` | `encoding/nsql/sqln128` | the same four |
 | `i128.Int` | `encoding/nsql/sqli128` | `IntVal`, `NullIntVal` |
-| `u128.Int` | `encoding/nsql/sqlu128` | the same two |
-| `i256.Int` | `encoding/nsql/sqli256` | the same two |
-| `u256.Int` | `encoding/nsql/sqlu256` | the same two |
+| `u128.UInt` | `encoding/nsql/sqlu128` | `UIntVal`, `NullUIntVal` |
+| `i256.Int` | `encoding/nsql/sqli256` | `IntVal`, `NullIntVal` |
+| `u256.UInt` | `encoding/nsql/sqlu256` | `UIntVal`, `NullUIntVal` |
 
 ```go
 import "github.com/nehemming/numeric/encoding/nsql/sqln128"
@@ -54,9 +54,9 @@ The nullable adapters hold the number and a `Valid` flag side by side, as `sql.N
 
 | Adapter | Size on amd64 and arm64 |
 |---|---|
-| `sqln256.NullNumericVal`, `sqli256.NullIntVal`, `sqlu256.NullIntVal` | 40 bytes: the 32-byte number, the flag, and padding to a word |
+| `sqln256.NullNumericVal`, `sqli256.NullIntVal`, `sqlu256.NullUIntVal` | 40 bytes: the 32-byte number, the flag, and padding to a word |
 | `sqln192.NullNumericVal` | 32 bytes |
-| `sqln128.NullNumericVal`, `sqli128.NullIntVal`, `sqlu128.NullIntVal` | 24 bytes |
+| `sqln128.NullNumericVal`, `sqli128.NullIntVal`, `sqlu128.NullUIntVal` | 24 bytes |
 
 On a platform that aligns the number to four bytes the padding is four bytes shorter.
 

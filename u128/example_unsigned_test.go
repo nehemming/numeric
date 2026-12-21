@@ -20,42 +20,42 @@ func ExampleMinValue() {
 }
 
 // Only zero has a negation that is in range.
-func ExampleInt_Neg() {
+func ExampleUInt_Neg() {
 	_, ok := u128.FromUint64(5).Neg()
 	zero, fits := u128.Zero().Neg()
 	fmt.Println(ok, zero, fits)
 	// Output: false 0 true
 }
 
-func ExampleInt_WrappingNeg() {
+func ExampleUInt_WrappingNeg() {
 	fmt.Println(u128.One().WrappingNeg() == u128.MaxValue())
 	// Output: true
 }
 
-func ExampleInt_Abs() {
+func ExampleUInt_Abs() {
 	x, ok := u128.FromUint64(5).Abs()
 	fmt.Println(x, ok)
 	// Output: 5 true
 }
 
-func ExampleInt_IsNegative() {
+func ExampleUInt_IsNegative() {
 	fmt.Println(u128.MaxValue().IsNegative())
 	// Output: false
 }
 
-func ExampleInt_Not() {
+func ExampleUInt_Not() {
 	fmt.Println(u128.Zero().Not() == u128.MaxValue())
 	// Output: true
 }
 
 // FormatSigned is Format for a magnitude with a sign held elsewhere, and a
 // type name for %#v. The signed types print through it.
-func ExampleInt_FormatSigned() {
+func ExampleUInt_FormatSigned() {
 	fmt.Printf("%6d|\n", negative{u128.FromUint64(42)})
 	// Output: -42|
 }
 
-type negative struct{ magnitude u128.Int }
+type negative struct{ magnitude u128.UInt }
 
 func (n negative) Format(f fmt.State, verb rune) {
 	n.magnitude.FormatSigned(f, verb, true, "negative")

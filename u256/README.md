@@ -11,7 +11,7 @@ total, ok := unit.Mul(u256.FromUint64(250))         // 250000000000000000000, tr
 
 | | |
 |---|---|
-| Type | `u256.Int` |
+| Type | `u256.UInt` |
 | Size | 32 bytes |
 | Smallest value | 0 |
 | Largest value | 2<sup>256</sup> − 1 (about 1.16 × 10<sup>77</sup>, 78 digits) |
@@ -40,7 +40,7 @@ total, ok := u256.Sum(xs...)
 
 ## Using it under your own name
 
-Every integer package calls its type `Int` and has the same functions. Import the one you want under a name of your own and the choice of type is one line of your program:
+The unsigned integer packages call their type `UInt`, the signed ones `Int`, and all four have the same functions. Import the one you want under a name of your own and the choice of type is one line of your program:
 
 ```go
 import wide "github.com/nehemming/numeric/u256"
@@ -52,7 +52,7 @@ To move to another type later, such as [`u128`](../u128), change the import path
 
 ## Memory layout
 
-An `Int` is four 64-bit words, 32 bytes, with no pointers.
+A `UInt` is four 64-bit words, 32 bytes, with no pointers.
 
 ```
 word 0  | bits 255 … 192 of the number |
@@ -70,7 +70,7 @@ Each word is stored in the byte order of the machine, so on a little-endian mach
 - `AppendBinary` and `MarshalBinary` write 32 bytes: the number, most significant byte first. It is the same on every platform, and the encodings sort as the numbers do. `UnmarshalBinary` accepts exactly 32 bytes.
 - `String`, `AppendText` and `MarshalText` write decimal digits. `FromString` and `Parse` read digits after an optional sign and refuse anything else: no spaces, no decimal point, no exponent, no `0x`.
 - JSON carries the value as a string, so that no reader loses digits by taking it for a float. A bare JSON number is accepted on input.
-- `fmt` verbs `%v`, `%s`, `%d`, `%x`, `%X` and `%q` work with width and the usual flags; `%#v` prints `u256.Int(…)`.
+- `fmt` verbs `%v`, `%s`, `%d`, `%x`, `%X` and `%q` work with width and the usual flags; `%#v` prints `u256.UInt(…)`.
 
 ## Conversions
 

@@ -55,6 +55,14 @@ func text(from, to string) rule {
 	return rule{re: regexp.MustCompile(regexp.QuoteMeta(from)), with: to}
 }
 
+// signedNames turns a file written for an unsigned package, whose type is
+// UInt, into one for a signed package, whose type is Int.
+var signedNames = []rule{text("a UInt", "an Int"), text("A UInt", "An Int"), text("ExampleUInt_", "ExampleInt_"), word("UInt", "Int")}
+
+// unsignedSQL turns the adapters of a signed integer into those of an
+// unsigned one.
+var unsignedSQL = []rule{text("an u128.", "a u128."), text("an u256.", "a u256."), word("NullIntVal", "NullUIntVal"), word("IntVal", "UIntVal"), word("Int", "UInt")}
+
 // The integer packages. u128 and u256 are each written out, on their own
 // words. i128 is written on u128 through names that mean the same for any
 // size, so i256 is i128 with the sizes changed. One test file, in u128,
@@ -113,19 +121,19 @@ var targets = []target{
 	}},
 	{src: "i128/int.go", dst: "i256/int.go", rules: wider},
 	{src: "u128/benchmark_test.go", dst: "u256/benchmark_test.go", pkg: "u256_test", rules: []rule{text("u128", "u256")}},
-	{src: "u128/benchmark_test.go", dst: "i128/benchmark_test.go", pkg: "i128_test", rules: []rule{text("u128", "i128")}},
-	{src: "u128/benchmark_test.go", dst: "i256/benchmark_test.go", pkg: "i256_test", rules: []rule{text("u128", "i256")}},
+	{src: "u128/benchmark_test.go", dst: "i128/benchmark_test.go", pkg: "i128_test", rules: append([]rule{text("u128", "i128")}, signedNames...)},
+	{src: "u128/benchmark_test.go", dst: "i256/benchmark_test.go", pkg: "i256_test", rules: append([]rule{text("u128", "i256")}, signedNames...)},
 	{src: "u128/example_test.go", dst: "u256/example_test.go", pkg: "u256_test", rules: []rule{text("u128", "u256")}},
-	{src: "u128/example_test.go", dst: "i128/example_test.go", pkg: "i128_test", rules: []rule{text("u128", "i128")}},
-	{src: "u128/example_test.go", dst: "i256/example_test.go", pkg: "i256_test", rules: []rule{text("u128", "i256")}},
+	{src: "u128/example_test.go", dst: "i128/example_test.go", pkg: "i128_test", rules: append([]rule{text("u128", "i128")}, signedNames...)},
+	{src: "u128/example_test.go", dst: "i256/example_test.go", pkg: "i256_test", rules: append([]rule{text("u128", "i256")}, signedNames...)},
 	{src: "u128/example_unsigned_test.go", dst: "u256/example_unsigned_test.go", pkg: "u256_test", rules: []rule{text("u128", "u256")}},
 	{src: "i128/example_signed_test.go", dst: "i256/example_signed_test.go", pkg: "i256_test", rules: wider},
 	{src: "u128/int_test.go", dst: "u256/int_test.go", pkg: "u256_test", rules: []rule{text("numeric/u128", "numeric/u256")}},
-	{src: "u128/int_test.go", dst: "i128/int_test.go", pkg: "i128_test", rules: []rule{text("numeric/u128", "numeric/i128")}},
-	{src: "u128/int_test.go", dst: "i256/int_test.go", pkg: "i256_test", rules: []rule{text("numeric/u128", "numeric/i256")}},
-	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu128/sql.go", rules: []rule{text("i128", "u128")}},
+	{src: "u128/int_test.go", dst: "i128/int_test.go", pkg: "i128_test", rules: append([]rule{text("numeric/u128", "numeric/i128")}, signedNames...)},
+	{src: "u128/int_test.go", dst: "i256/int_test.go", pkg: "i256_test", rules: append([]rule{text("numeric/u128", "numeric/i256")}, signedNames...)},
+	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu128/sql.go", rules: append([]rule{text("i128", "u128")}, unsignedSQL...)},
 	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqli256/sql.go", rules: []rule{text("i128", "i256")}},
-	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu256/sql.go", rules: []rule{text("i128", "u256")}},
+	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu256/sql.go", rules: append([]rule{text("i128", "u256")}, unsignedSQL...)},
 	{src: "encoding/nsql/sqln256/sql.go", dst: "encoding/nsql/sqln128/sql.go", rules: []rule{
 		word("n256", "n128"),
 		word("sqln256", "sqln128"),

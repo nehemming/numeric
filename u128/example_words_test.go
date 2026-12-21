@@ -11,7 +11,7 @@ func ExampleFromWords() {
 	// Output: 18446744073709551616
 }
 
-func ExampleInt_Words() {
+func ExampleUInt_Words() {
 	hi, lo := u128.MustFromString("18446744073709551617").Words()
 	fmt.Println(hi, lo)
 	// Output: 1 1

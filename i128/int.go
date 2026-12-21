@@ -37,7 +37,7 @@ import (
 // the top bit as the sign. The zero value is the number zero. Int is a plain
 // value: copy it, compare it with ==, and use it as a map key.
 type Int struct {
-	u u128.Int
+	u u128.UInt
 }
 
 const (
@@ -87,11 +87,11 @@ func FromInt64(v int64) (x Int, ok bool) {
 
 // FromU128 returns the unsigned v as an Int. ok is false if v is too large,
 // and the result is then v wrapped: the same bits, read as signed.
-func FromU128(v u128.Int) (x Int, ok bool) { return Int{v}, v.Bit(Bits-1) == 0 }
+func FromU128(v u128.UInt) (x Int, ok bool) { return Int{v}, v.Bit(Bits-1) == 0 }
 
 // signed returns the value of the given magnitude, negative if neg, and
 // whether it is in range. If it is not, the result is that value wrapped.
-func signed(m u128.Int, neg bool) (Int, bool) {
+func signed(m u128.UInt, neg bool) (Int, bool) {
 	if neg {
 		x := Int{m.WrappingNeg()}
 		return x, x.IsNegative() || m.IsZero()
@@ -218,7 +218,7 @@ func Sum(vals ...Int) (sum Int, ok bool) {
 // U128 returns x as the unsigned type of the same size. ok is false if x is
 // negative, and the result is then x wrapped: the same bits, read as
 // unsigned.
-func (x Int) U128() (v u128.Int, ok bool) { return x.u, !x.IsNegative() }
+func (x Int) U128() (v u128.UInt, ok bool) { return x.u, !x.IsNegative() }
 
 // Big returns x as a new big.Int.
 func (x Int) Big() *big.Int {
@@ -522,7 +522,7 @@ func (x Int) Format(f fmt.State, verb rune) {
 
 // magnitude returns the absolute value of x, which for the smallest value
 // is one more than the largest and so is given unsigned.
-func (x Int) magnitude() u128.Int {
+func (x Int) magnitude() u128.UInt {
 	if x.IsNegative() {
 		return x.u.WrappingNeg()
 	}

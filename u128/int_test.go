@@ -52,8 +52,8 @@ func wrap(v *big.Int) *big.Int {
 	return w
 }
 
-// from returns the Int with the value v, which must be in range.
-func from(t testing.TB, v *big.Int) xint.Int {
+// from returns the UInt with the value v, which must be in range.
+func from(t testing.TB, v *big.Int) xint.UInt {
 	t.Helper()
 	x, ok := xint.FromBig(v)
 	if !ok || x.Big().Cmp(v) != 0 {
@@ -95,8 +95,8 @@ func random(r *rand.Rand) *big.Int {
 }
 
 func TestSizeAndLimits(t *testing.T) {
-	if got := unsafe.Sizeof(xint.Int{}); got != xint.Size || xint.Size*8 != xint.Bits {
-		t.Fatalf("an Int is %d bytes, Size is %d and Bits %d", got, xint.Size, xint.Bits)
+	if got := unsafe.Sizeof(xint.UInt{}); got != xint.Size || xint.Size*8 != xint.Bits {
+		t.Fatalf("a UInt is %d bytes, Size is %d and Bits %d", got, xint.Size, xint.Bits)
 	}
 	wantMin, wantMax := big.NewInt(0), new(big.Int).Sub(modulus, big.NewInt(1))
 	if signed {
@@ -106,7 +106,7 @@ func TestSizeAndLimits(t *testing.T) {
 	if minValue.Cmp(wantMin) != 0 || maxValue.Cmp(wantMax) != 0 {
 		t.Errorf("the range is %s to %s", minValue, maxValue)
 	}
-	if !xint.Zero().IsZero() || xint.Zero() != (xint.Int{}) || xint.One().String() != "1" {
+	if !xint.Zero().IsZero() || xint.Zero() != (xint.UInt{}) || xint.One().String() != "1" {
 		t.Error("Zero or One")
 	}
 }
@@ -116,7 +116,7 @@ func TestArithmetic(t *testing.T) {
 	for range cases(300_000) {
 		bx, by := random(r), random(r)
 		x, y := from(t, bx), from(t, by)
-		check := func(op string, got xint.Int, ok bool, want *big.Int) {
+		check := func(op string, got xint.UInt, ok bool, want *big.Int) {
 			t.Helper()
 			if got.Big().Cmp(wrap(want)) != 0 || ok != inRange(want) {
 				t.Fatalf("%s %s %s = %s, %v; want %s, %v", bx, op, by, got, ok, wrap(want), inRange(want))
@@ -280,7 +280,7 @@ func TestConversions(t *testing.T) {
 		}
 		text, _ := x.MarshalText()
 		appended, _ := x.AppendText([]byte("="))
-		var fromText, fromJSON, fromBinary xint.Int
+		var fromText, fromJSON, fromBinary xint.UInt
 		if string(text) != bx.String() || string(appended) != "="+bx.String() || fromText.UnmarshalText(text) != nil || fromText != x {
 			t.Fatalf("%s as text is %s, read back as %s", bx, text, fromText)
 		}
@@ -433,8 +433,8 @@ func TestNoAllocations(t *testing.T) {
 	x, y := from(t, new(big.Int).Rsh(maxValue, 3)), xint.FromUint64(1_000_003)
 	buf := make([]byte, 0, 128)
 	text := []byte("123456789012345678901234567890")
-	vals := []xint.Int{y, y, y}
-	var sink xint.Int
+	vals := []xint.UInt{y, y, y}
+	var sink xint.UInt
 	if got := testing.AllocsPerRun(200, func() {
 		sink, _ = x.Add(y)
 		sink, _ = sink.Sub(y)

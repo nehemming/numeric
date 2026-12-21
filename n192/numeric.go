@@ -750,17 +750,17 @@ func (n Numeric) I128() (v i128.Int, ok bool) {
 
 // FromU128 returns the integer v as a Numeric. A value with more than 18 digits
 // is too large, and gives an overflow.
-func FromU128(v u128.Int) Numeric { return Numeric{dec36.N192FromWhole(convert.FromU128(v))} }
+func FromU128(v u128.UInt) Numeric { return Numeric{dec36.N192FromWhole(convert.FromU128(v))} }
 
 // U128 returns the whole part of n as an integer of package u128: n with its
 // decimal places cut off, toward zero. ok is false, and the result zero, if
 // n is NaN or an overflow, or if its whole part is outside the range of the
 // integer type. The inexact marks of n are not carried over; an integer has
 // none.
-func (n Numeric) U128() (v u128.Int, ok bool) {
+func (n Numeric) U128() (v u128.UInt, ok bool) {
 	neg, hi, lo, finite := n.v.Whole()
 	if !finite {
-		return u128.Int{}, false
+		return u128.UInt{}, false
 	}
 	return convert.ToU128(neg, hi, lo)
 }
@@ -784,17 +784,17 @@ func (n Numeric) I256() (v i256.Int, ok bool) {
 
 // FromU256 returns the integer v as a Numeric. A value with more than 18 digits
 // is too large, and gives an overflow.
-func FromU256(v u256.Int) Numeric { return Numeric{dec36.N192FromWhole(convert.FromU256(v))} }
+func FromU256(v u256.UInt) Numeric { return Numeric{dec36.N192FromWhole(convert.FromU256(v))} }
 
 // U256 returns the whole part of n as an integer of package u256: n with its
 // decimal places cut off, toward zero. ok is false, and the result zero, if
 // n is NaN or an overflow, or if its whole part is outside the range of the
 // integer type. The inexact marks of n are not carried over; an integer has
 // none.
-func (n Numeric) U256() (v u256.Int, ok bool) {
+func (n Numeric) U256() (v u256.UInt, ok bool) {
 	neg, hi, lo, finite := n.v.Whole()
 	if !finite {
-		return u256.Int{}, false
+		return u256.UInt{}, false
 	}
 	return convert.ToU256(neg, hi, lo)
 }

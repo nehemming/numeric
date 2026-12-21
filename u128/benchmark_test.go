@@ -12,7 +12,7 @@ var (
 	benchA   = xint.MustFromString("123456789012345678901234567890")
 	benchB   = xint.MustFromString("987654321098765432")
 	benchC   = xint.MustFromString("12345678901234567890123")
-	benchInt xint.Int
+	benchInt xint.UInt
 	benchOK  bool
 	benchBuf = make([]byte, 0, 128)
 	benchTxt = "123456789012345678901234567890"

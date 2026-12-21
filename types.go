@@ -747,7 +747,7 @@ func I128FromInt64(v int64) (x I128, ok bool) {
 
 // I128FromU128 returns the unsigned v as an I128. ok is false if v is too large,
 // and the result is then v wrapped: the same bits, read as signed.
-func I128FromU128(v u128.Int) (x I128, ok bool) {
+func I128FromU128(v u128.UInt) (x I128, ok bool) {
 	return i128.FromU128(v)
 }
 
@@ -798,8 +798,8 @@ func I128Sum(vals ...I128) (sum I128, ok bool) {
 	return i128.Sum(vals...)
 }
 
-// U128 is u128.Int: an unsigned integer of 128 bits.
-type U128 = u128.Int
+// U128 is u128.UInt: an unsigned integer of 128 bits.
+type U128 = u128.UInt
 
 // U128Zero returns the number zero, which is also the zero value of U128.
 func U128Zero() U128 {
@@ -821,12 +821,12 @@ func U128MinValue() U128 {
 	return u128.MinValue()
 }
 
-// U128FromUint64 returns v as an U128.
+// U128FromUint64 returns v as a U128.
 func U128FromUint64(v uint64) U128 {
 	return u128.FromUint64(v)
 }
 
-// U128FromInt64 returns v as an U128. ok is false, and the result zero, if v is
+// U128FromInt64 returns v as a U128. ok is false, and the result zero, if v is
 // negative.
 func U128FromInt64(v int64) (x U128, ok bool) {
 	return u128.FromInt64(v)
@@ -838,7 +838,7 @@ func U128FromWords(hi uint64, lo uint64) U128 {
 	return u128.FromWords(hi, lo)
 }
 
-// U128FromBig returns v as an U128. ok is false, and the result zero, if v is
+// U128FromBig returns v as a U128. ok is false, and the result zero, if v is
 // negative or too large.
 func U128FromBig(v *big.Int) (x U128, ok bool) {
 	return u128.FromBig(v)
@@ -922,7 +922,7 @@ func I256FromInt64(v int64) (x I256, ok bool) {
 
 // I256FromU256 returns the unsigned v as an I256. ok is false if v is too large,
 // and the result is then v wrapped: the same bits, read as signed.
-func I256FromU256(v u256.Int) (x I256, ok bool) {
+func I256FromU256(v u256.UInt) (x I256, ok bool) {
 	return i256.FromU256(v)
 }
 
@@ -973,8 +973,8 @@ func I256Sum(vals ...I256) (sum I256, ok bool) {
 	return i256.Sum(vals...)
 }
 
-// U256 is u256.Int: an unsigned integer of 256 bits.
-type U256 = u256.Int
+// U256 is u256.UInt: an unsigned integer of 256 bits.
+type U256 = u256.UInt
 
 // U256Zero returns the number zero, which is also the zero value of U256.
 func U256Zero() U256 {
@@ -996,12 +996,12 @@ func U256MinValue() U256 {
 	return u256.MinValue()
 }
 
-// U256FromUint64 returns v as an U256.
+// U256FromUint64 returns v as a U256.
 func U256FromUint64(v uint64) U256 {
 	return u256.FromUint64(v)
 }
 
-// U256FromInt64 returns v as an U256. ok is false, and the result zero, if v is
+// U256FromInt64 returns v as a U256. ok is false, and the result zero, if v is
 // negative.
 func U256FromInt64(v int64) (x U256, ok bool) {
 	return u256.FromInt64(v)
@@ -1013,7 +1013,7 @@ func U256FromWords(w [4]uint64) U256 {
 	return u256.FromWords(w)
 }
 
-// U256FromBig returns v as an U256. ok is false, and the result zero, if v is
+// U256FromBig returns v as a U256. ok is false, and the result zero, if v is
 // negative or too large.
 func U256FromBig(v *big.Int) (x U256, ok bool) {
 	return u256.FromBig(v)

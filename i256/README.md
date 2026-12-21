@@ -40,7 +40,7 @@ total, ok := i256.Sum(xs...)
 
 ## Using it under your own name
 
-Every integer package calls its type `Int` and has the same functions. Import the one you want under a name of your own and the choice of type is one line of your program:
+The signed integer packages call their type `Int`, the unsigned ones `UInt`, and all four have the same functions. Import the one you want under a name of your own and the choice of type is one line of your program:
 
 ```go
 import wide "github.com/nehemming/numeric/i256"
@@ -52,7 +52,7 @@ To move to another type later, such as [`i128`](../i128), change the import path
 
 ## Memory layout
 
-An `Int` is four 64-bit words, 32 bytes, with no pointers: exactly the memory of a [`u256.Int`](../u256), which it wraps.
+An `Int` is four 64-bit words, 32 bytes, with no pointers: exactly the memory of a [`u256.UInt`](../u256), which it wraps.
 
 ```
 word 0  | sign bit | bits 254 … 192 of the number |

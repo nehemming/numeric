@@ -8,9 +8,9 @@
 //	N192           n192.Numeric  24 bytes  18 digits before the point, 36 after
 //	N128           n128.Numeric  16 bytes  18 digits before the point, 18 after
 //	I128           i128.Int      16 bytes  signed integer of 128 bits
-//	U128           u128.Int      16 bytes  unsigned integer of 128 bits
+//	U128           u128.UInt      16 bytes  unsigned integer of 128 bits
 //	I256           i256.Int      32 bytes  signed integer of 256 bits
-//	U256           u256.Int      32 bytes  unsigned integer of 256 bits
+//	U256           u256.UInt      32 bytes  unsigned integer of 256 bits
 //
 // The names here are aliases, so a numeric.N128 is an n128.Numeric and the
 // two can be mixed freely. The functions of the default type have plain

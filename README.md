@@ -36,9 +36,9 @@ It is built for one job. A fixed-precision value has a known size, needs no heap
 | [`n192`](n192) | `Numeric` | 24 bytes | below 10<sup>18</sup> | 36 | large slices of prices and rates |
 | [`n128`](n128) | `Numeric` | 16 bytes | below 10<sup>18</sup> | 18 | currency amounts; half the memory of `n256` |
 | [`i128`](i128) | `Int` | 16 bytes | ±1.7 × 10<sup>38</sup> | 0 | signed counts of a smallest unit |
-| [`u128`](u128) | `Int` | 16 bytes | 0 to 3.4 × 10<sup>38</sup> | 0 | balances, supplies, identifiers |
+| [`u128`](u128) | `UInt` | 16 bytes | 0 to 3.4 × 10<sup>38</sup> | 0 | balances, supplies, identifiers |
 | [`i256`](i256) | `Int` | 32 bytes | ±5.8 × 10<sup>76</sup> | 0 | signed EVM words |
-| [`u256`](u256) | `Int` | 32 bytes | 0 to 1.2 × 10<sup>77</sup> | 0 | EVM words: on-chain balances and amounts |
+| [`u256`](u256) | `UInt` | 32 bytes | 0 to 1.2 × 10<sup>77</sup> | 0 | EVM words: on-chain balances and amounts |
 
 Each package has a README of its own with the type's details and its exact layout in memory.
 
@@ -56,7 +56,7 @@ Requires Go 1.27 or later.
 
 There are two ways to use the module.
 
-**One type.** Import that type's package. Every decimal package calls its type `Numeric`, every integer package calls its type `Int`, and the functions have the same plain names in each. Nothing of the other types is in the way.
+**One type.** Import that type's package. Every decimal package calls its type `Numeric`, the signed integer packages call theirs `Int` and the unsigned ones `UInt`, and the functions have the same plain names in each. Nothing of the other types is in the way.
 
 ```go
 import "github.com/nehemming/numeric/n128"
@@ -71,7 +71,7 @@ import "github.com/nehemming/numeric"
 
 price := numeric.MustFromString("19.99")       // numeric.Numeric, which is n256.Numeric
 small := numeric.N128MustFromString("19.99")   // numeric.N128, which is n128.Numeric
-units := numeric.U256MustFromString("1000000") // numeric.U256, which is u256.Int
+units := numeric.U256MustFromString("1000000") // numeric.U256, which is u256.UInt
 ```
 
 The names in the parent package are aliases, so the two ways mix freely: a `numeric.N128` is an `n128.Numeric`.

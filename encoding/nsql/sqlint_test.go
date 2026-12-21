@@ -47,11 +47,11 @@ func TestIntegerColumns(t *testing.T) {
 		t.Errorf("OrNull = %v", n)
 	}
 
-	var u sqlu128.IntVal
+	var u sqlu128.UIntVal
 	if err := u.Scan(int64(-1)); !errors.Is(err, u128.ErrIntegerOutOfRange) {
 		t.Errorf("a negative number into an unsigned column: %v", err)
 	}
-	if err := u.Scan("340282366920938463463374607431768211455"); err != nil || u.Int != u128.MaxValue() {
+	if err := u.Scan("340282366920938463463374607431768211455"); err != nil || u.UInt != u128.MaxValue() {
 		t.Errorf("the largest unsigned value: %s, %v", u, err)
 	}
 
@@ -99,7 +99,7 @@ func TestIntegerColumns(t *testing.T) {
 
 	// The wider pair.
 	var w sqli256.NullIntVal
-	var x sqlu256.IntVal
+	var x sqlu256.UIntVal
 	const big = "57896044618658097711785492504343953926634992332820282019728792003956564819967"
 	if err := w.Scan("-" + big); err != nil || !w.Valid || w.String() != "-"+big {
 		t.Errorf("i256: %s, %v", w, err)

@@ -27,7 +27,7 @@ func Example() {
 // of type in one line: change the import and nothing else.
 func Example_alias() {
 	// import wide "github.com/nehemming/numeric/u128"
-	type Amount = u128.Int
+	type Amount = u128.UInt
 
 	var total Amount
 	total, _ = total.Add(u128.FromUint64(12))
@@ -36,7 +36,7 @@ func Example_alias() {
 }
 
 func ExampleZero() {
-	var x u128.Int
+	var x u128.UInt
 	fmt.Println(u128.Zero(), x == u128.Zero())
 	// Output: 0 true
 }
@@ -113,211 +113,211 @@ func ExampleSum() {
 	// Output: 6 true
 }
 
-func ExampleInt_Big() {
+func ExampleUInt_Big() {
 	fmt.Println(u128.MustFromString("123456789012345678901234567890").Big())
 	// Output: 123456789012345678901234567890
 }
 
 // Arithmetic returns the result and whether it is the true one.
-func ExampleInt_Add() {
+func ExampleUInt_Add() {
 	sum, ok := u128.FromUint64(2).Add(u128.FromUint64(3))
 	fmt.Println(sum, ok)
 	// Output: 5 true
 }
 
-func ExampleInt_WrappingAdd() {
+func ExampleUInt_WrappingAdd() {
 	fmt.Println(u128.FromUint64(2).WrappingAdd(u128.FromUint64(3)))
 	// Output: 5
 }
 
-func ExampleInt_Sub() {
+func ExampleUInt_Sub() {
 	diff, ok := u128.FromUint64(5).Sub(u128.FromUint64(3))
 	fmt.Println(diff, ok)
 	// Output: 2 true
 }
 
-func ExampleInt_WrappingSub() {
+func ExampleUInt_WrappingSub() {
 	fmt.Println(u128.FromUint64(5).WrappingSub(u128.FromUint64(3)))
 	// Output: 2
 }
 
-func ExampleInt_Mul() {
+func ExampleUInt_Mul() {
 	product, ok := u128.FromUint64(1 << 40).Mul(u128.FromUint64(1 << 40))
 	_, fits := u128.MaxValue().Mul(u128.FromUint64(2))
 	fmt.Println(product, ok, fits)
 	// Output: 1208925819614629174706176 true false
 }
 
-func ExampleInt_WrappingMul() {
+func ExampleUInt_WrappingMul() {
 	fmt.Println(u128.FromUint64(6).WrappingMul(u128.FromUint64(7)))
 	// Output: 42
 }
 
-func ExampleInt_DivRem() {
+func ExampleUInt_DivRem() {
 	q, r, ok := u128.FromUint64(17).DivRem(u128.FromUint64(5))
 	fmt.Println(q, r, ok)
 	// Output: 3 2 true
 }
 
 // Division by zero does not panic. It gives zero, and false.
-func ExampleInt_Div() {
+func ExampleUInt_Div() {
 	q, ok := u128.FromUint64(17).Div(u128.FromUint64(5))
 	z, divided := u128.FromUint64(17).Div(u128.Zero())
 	fmt.Println(q, ok, z, divided)
 	// Output: 3 true 0 false
 }
 
-func ExampleInt_Mod() {
+func ExampleUInt_Mod() {
 	r, ok := u128.FromUint64(17).Mod(u128.FromUint64(5))
 	fmt.Println(r, ok)
 	// Output: 2 true
 }
 
-func ExampleInt_Pow() {
+func ExampleUInt_Pow() {
 	p, ok := u128.FromUint64(10).Pow(30)
 	_, fits := u128.FromUint64(10).Pow(100)
 	fmt.Println(p, ok, fits)
 	// Output: 1000000000000000000000000000000 true false
 }
 
-func ExampleInt_And() {
+func ExampleUInt_And() {
 	fmt.Println(u128.FromUint64(0b1100).And(u128.FromUint64(0b1010)))
 	// Output: 8
 }
 
-func ExampleInt_Or() {
+func ExampleUInt_Or() {
 	fmt.Println(u128.FromUint64(0b1100).Or(u128.FromUint64(0b1010)))
 	// Output: 14
 }
 
-func ExampleInt_Xor() {
+func ExampleUInt_Xor() {
 	fmt.Println(u128.FromUint64(0b1100).Xor(u128.FromUint64(0b1010)))
 	// Output: 6
 }
 
-func ExampleInt_Lsh() {
+func ExampleUInt_Lsh() {
 	fmt.Println(u128.One().Lsh(100))
 	// Output: 1267650600228229401496703205376
 }
 
-func ExampleInt_Rsh() {
+func ExampleUInt_Rsh() {
 	fmt.Println(u128.One().Lsh(100).Rsh(98))
 	// Output: 4
 }
 
-func ExampleInt_Bit() {
+func ExampleUInt_Bit() {
 	x := u128.FromUint64(0b101)
 	fmt.Println(x.Bit(0), x.Bit(1), x.Bit(2))
 	// Output: 1 0 1
 }
 
-func ExampleInt_BitLen() {
+func ExampleUInt_BitLen() {
 	fmt.Println(u128.Zero().BitLen(), u128.FromUint64(255).BitLen(), u128.One().Lsh(100).BitLen())
 	// Output: 0 8 101
 }
 
-func ExampleInt_TrailingZeros() {
+func ExampleUInt_TrailingZeros() {
 	fmt.Println(u128.FromUint64(8).TrailingZeros(), u128.One().Lsh(100).TrailingZeros())
 	// Output: 3 100
 }
 
-func ExampleInt_Cmp() {
+func ExampleUInt_Cmp() {
 	a, b := u128.FromUint64(1), u128.FromUint64(2)
 	fmt.Println(a.Cmp(b), b.Cmp(a), a.Cmp(u128.One()))
 	// Output: -1 1 0
 }
 
-func ExampleInt_IsEqual() {
+func ExampleUInt_IsEqual() {
 	fmt.Println(u128.FromUint64(2).IsEqual(u128.MustFromString("2")))
 	// Output: true
 }
 
-func ExampleInt_IsLessThan() {
+func ExampleUInt_IsLessThan() {
 	fmt.Println(u128.FromUint64(1).IsLessThan(u128.FromUint64(2)))
 	// Output: true
 }
 
-func ExampleInt_IsLessThanEqual() {
+func ExampleUInt_IsLessThanEqual() {
 	fmt.Println(u128.FromUint64(2).IsLessThanEqual(u128.FromUint64(2)))
 	// Output: true
 }
 
-func ExampleInt_IsGreaterThan() {
+func ExampleUInt_IsGreaterThan() {
 	fmt.Println(u128.FromUint64(1).IsGreaterThan(u128.FromUint64(2)))
 	// Output: false
 }
 
-func ExampleInt_IsGreaterEqual() {
+func ExampleUInt_IsGreaterEqual() {
 	fmt.Println(u128.FromUint64(2).IsGreaterEqual(u128.FromUint64(2)))
 	// Output: true
 }
 
-func ExampleInt_Min() {
+func ExampleUInt_Min() {
 	fmt.Println(u128.FromUint64(1).Min(u128.FromUint64(2)))
 	// Output: 1
 }
 
-func ExampleInt_Max() {
+func ExampleUInt_Max() {
 	fmt.Println(u128.FromUint64(1).Max(u128.FromUint64(2)))
 	// Output: 2
 }
 
-func ExampleInt_IsZero() {
+func ExampleUInt_IsZero() {
 	fmt.Println(u128.Zero().IsZero(), u128.One().IsZero())
 	// Output: true false
 }
 
-func ExampleInt_Sign() {
+func ExampleUInt_Sign() {
 	fmt.Println(u128.Zero().Sign(), u128.One().Sign())
 	// Output: 0 1
 }
 
-func ExampleInt_IsPositive() {
+func ExampleUInt_IsPositive() {
 	fmt.Println(u128.Zero().IsPositive(), u128.One().IsPositive())
 	// Output: false true
 }
 
-func ExampleInt_Int64() {
+func ExampleUInt_Int64() {
 	v, ok := u128.FromUint64(42).Int64()
 	_, fits := u128.One().Lsh(100).Int64()
 	fmt.Println(v, ok, fits)
 	// Output: 42 true false
 }
 
-func ExampleInt_Uint64() {
+func ExampleUInt_Uint64() {
 	v, ok := u128.FromUint64(42).Uint64()
 	_, fits := u128.One().Lsh(100).Uint64()
 	fmt.Println(v, ok, fits)
 	// Output: 42 true false
 }
 
-func ExampleInt_Float64() {
+func ExampleUInt_Float64() {
 	fmt.Println(u128.One().Lsh(100).Float64())
 	// Output: 1.2676506002282294e+30
 }
 
-func ExampleInt_String() {
+func ExampleUInt_String() {
 	fmt.Println(u128.One().Lsh(100).String())
 	// Output: 1267650600228229401496703205376
 }
 
 // AppendText writes into a buffer of the caller's, and does not allocate
 // when it has room.
-func ExampleInt_AppendText() {
+func ExampleUInt_AppendText() {
 	buf := []byte("supply=")
 	buf, _ = u128.FromUint64(21_000_000).AppendText(buf)
 	fmt.Println(string(buf))
 	// Output: supply=21000000
 }
 
-func ExampleInt_MarshalText() {
+func ExampleUInt_MarshalText() {
 	b, err := u128.FromUint64(42).MarshalText()
 	fmt.Println(string(b), err)
 	// Output: 42 <nil>
 }
 
-func ExampleInt_UnmarshalText() {
-	var x u128.Int
+func ExampleUInt_UnmarshalText() {
+	var x u128.UInt
 	err := x.UnmarshalText([]byte("42"))
 	fmt.Println(x, err)
 	// Output: 42 <nil>
@@ -325,44 +325,44 @@ func ExampleInt_UnmarshalText() {
 
 // JSON carries a value as a string, so no reader can lose digits by taking
 // it for a float.
-func ExampleInt_MarshalJSON() {
+func ExampleUInt_MarshalJSON() {
 	type account struct {
-		Balance u128.Int `json:"balance"`
+		Balance u128.UInt `json:"balance"`
 	}
 	b, err := json.Marshal(account{u128.One().Lsh(100)})
 	fmt.Println(string(b), err)
 	// Output: {"balance":"1267650600228229401496703205376"} <nil>
 }
 
-func ExampleInt_UnmarshalJSON() {
-	var a struct{ Balance, Nonce u128.Int }
+func ExampleUInt_UnmarshalJSON() {
+	var a struct{ Balance, Nonce u128.UInt }
 	err := json.Unmarshal([]byte(`{"Balance":"1267650600228229401496703205376","Nonce":7}`), &a)
 	fmt.Println(a.Balance, a.Nonce, err)
 	// Output: 1267650600228229401496703205376 7 <nil>
 }
 
 // The binary form is the number itself, most significant byte first.
-func ExampleInt_MarshalBinary() {
+func ExampleUInt_MarshalBinary() {
 	b, _ := u128.FromUint64(258).MarshalBinary()
 	fmt.Println(len(b) == u128.Size, b[len(b)-1])
 	// Output: true 2
 }
 
-func ExampleInt_AppendBinary() {
+func ExampleUInt_AppendBinary() {
 	b, _ := u128.FromUint64(258).AppendBinary(make([]byte, 0, 32))
-	var back u128.Int
+	var back u128.UInt
 	fmt.Println(back.UnmarshalBinary(b), back)
 	// Output: <nil> 258
 }
 
-func ExampleInt_UnmarshalBinary() {
-	var x u128.Int
+func ExampleUInt_UnmarshalBinary() {
+	var x u128.UInt
 	err := x.UnmarshalBinary([]byte{1, 2, 3})
 	fmt.Println(errors.Is(err, u128.ErrInvalidBinary), x)
 	// Output: true 0
 }
 
-func ExampleInt_Format() {
+func ExampleUInt_Format() {
 	x := u128.FromUint64(255)
 	fmt.Printf("%v|%d|%x|%#X|%8d|%-8d|%08d|%q\n", x, x, x, x, x, x, x, x)
 	// Output: 255|255|ff|0XFF|     255|255     |00000255|"255"

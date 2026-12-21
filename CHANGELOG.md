@@ -21,8 +21,8 @@ changed.
 | `n256` | `n256.Numeric` | `Numeric`, `N256` | 32 bytes, 36 digits either side of the point |
 | `n192` | `n192.Numeric` | `N192` | 24 bytes, 18 digits before the point and 36 after |
 | `n128` | `n128.Numeric` | `N128` | **new**: 16 bytes, 18 digits either side of the point |
-| `i128`, `u128` | `Int` | `I128`, `U128` | **new**: signed and unsigned integers of 128 bits |
-| `i256`, `u256` | `Int` | `I256`, `U256` | **new**: signed and unsigned integers of 256 bits |
+| `i128`, `u128` | `Int`, `UInt` | `I128`, `U128` | **new**: signed and unsigned integers of 128 bits |
+| `i256`, `u256` | `Int`, `UInt` | `I256`, `U256` | **new**: signed and unsigned integers of 256 bits |
 
 Types are named for their size in bits, as `float64` is named. For code built
 against `main` after the review and before this change:
@@ -38,6 +38,7 @@ against `main` after the review and before this change:
 | protobuf messages `numeric.v1.Numeric` and `numeric.v1.Numeric24` | `numeric.v1.N256` and `numeric.v1.N192`. The bytes on the wire are unchanged |
 | `nproto.New`, `New24`, `AsNumeric`, `AsNumeric24` | `nproto.NewN256`, `NewN192`, `AsN256`, `AsN192` |
 | `nproto.NewDecimal`, `FromDecimal`, `NewDecimal24`, `FromDecimal24` | `nproto.NewDecimalN256`, `FromDecimalN256`, `NewDecimalN192`, `FromDecimalN192` |
+| `u128.Int`, `u256.Int`, and `IntVal`, `NullIntVal` in `sqlu128` and `sqlu256` | `u128.UInt`, `u256.UInt`, `UIntVal`, `NullUIntVal`. The signed packages keep `Int` |
 | `numeric.Zero`, a variable | `numeric.Zero()`, a function |
 | `%#v` prints `Numeric(1.5)` | `%#v` prints `n256.Numeric(1.5)` |
 

@@ -472,24 +472,33 @@ func (n Numeric) %s() %s.Numeric { return %s.FromCore(%s) }
 		up := strings.ToUpper(n)
 		fmt.Fprintf(&b, `// From%[1]s returns the integer v as a Numeric. A value with more than %[3]d digits
 // is too large, and gives an overflow.
-func From%[1]s(v %[2]s.Int) Numeric { return Numeric{%[4]s(convert.From%[1]s(v))} }
+func From%[1]s(v %[2]s.%[6]s) Numeric { return Numeric{%[4]s(convert.From%[1]s(v))} }
 
 // %[1]s returns the whole part of n as an integer of package %[2]s: n with its
 // decimal places cut off, toward zero. ok is false, and the result zero, if
 // n is NaN or an overflow, or if its whole part is outside the range of the
 // integer type. The inexact marks of n are not carried over; an integer has
 // none.
-func (n Numeric) %[1]s() (v %[2]s.Int, ok bool) {
+func (n Numeric) %[1]s() (v %[2]s.%[6]s, ok bool) {
 	neg, hi, lo, finite := %[5]s
 	if !finite {
-		return %[2]s.Int{}, false
+		return %[2]s.%[6]s{}, false
 	}
 	return convert.To%[1]s(neg, hi, lo)
 }
 
-`, up, n, d.whole, whole, back)
+`, up, n, d.whole, whole, back, intType(n))
 	}
 	return []byte(b.String())
+}
+
+// intType is the name of the type in an integer package: Int in a signed
+// one and UInt in an unsigned one.
+func intType(pkg string) string {
+	if pkg[0] == 'u' {
+		return "UInt"
+	}
+	return "Int"
 }
 
 // integers are the integer packages, which every decimal type converts to
@@ -596,17 +605,21 @@ func rootInteger(b *strings.Builder, pkg string) {
 	if pkg[0] == 'u' {
 		kind = "an unsigned"
 	}
-	fmt.Fprintf(b, "// %s is %s.Int: %s integer of %s bits.\ntype %s = %s.Int\n\n", typ, pkg, kind, pkg[1:], typ, pkg)
+	own := intType(pkg)
+	fmt.Fprintf(b, "// %s is %s.%s: %s integer of %s bits.\ntype %s = %s.%s\n\n", typ, pkg, own, kind, pkg[1:], typ, pkg, own)
 
 	// Another package's Int stays that package's; this one's takes the name
 	// it has here.
-	foreign := regexp.MustCompile(`\b([iu]\d+|big)\.Int\b`)
+	foreign := regexp.MustCompile(`\b([iu]\d+|big)\.(U?Int)\b`)
 	retype := func(t string) string {
-		t = foreign.ReplaceAllString(t, "$1.\x00")
-		t = regexp.MustCompile(`\bInt\b`).ReplaceAllString(t, typ)
-		return strings.ReplaceAll(t, "\x00", "Int")
+		t = foreign.ReplaceAllStringFunc(t, func(m string) string {
+			pkg, name, _ := strings.Cut(m, ".")
+			return pkg + "." + map[string]string{"Int": "\x00", "UInt": "\x01"}[name]
+		})
+		t = regexp.MustCompile(`\b`+own+`\b`).ReplaceAllString(t, typ)
+		return strings.NewReplacer("\x00", "Int", "\x01", "UInt").Replace(t)
 	}
-	for _, x := range apiOf(decimal{source: pkg + "/int.go", implType: "Int"}) {
+	for _, x := range apiOf(decimal{source: pkg + "/int.go", implType: own}) {
 		if x.recv != "" {
 			continue
 		}

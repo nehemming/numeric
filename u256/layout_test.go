@@ -8,8 +8,8 @@ import (
 // The memory layout, as the README gives it: four 64-bit words, the most
 // significant first, each in the byte order of the machine.
 func TestMemoryLayout(t *testing.T) {
-	if s := unsafe.Sizeof(Int{}); s != Size {
-		t.Fatalf("Int is %d bytes", s)
+	if s := unsafe.Sizeof(UInt{}); s != Size {
+		t.Fatalf("UInt is %d bytes", s)
 	}
 	for text, want := range map[string][4]uint64{
 		"0":                    {0, 0, 0, 0},

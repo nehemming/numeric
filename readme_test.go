@@ -116,7 +116,7 @@ func TestReadmeSamples(t *testing.T) {
 
 	// The two ways in: the names of the parent package are the types of the
 	// packages themselves.
-	func(n128.Numeric, u256.Int) {}(numeric.N128MustFromString("19.99"), numeric.U256MustFromString("1000000"))
+	func(n128.Numeric, u256.UInt) {}(numeric.N128MustFromString("19.99"), numeric.U256MustFromString("1000000"))
 	is("n128 on its own", n128.MustFromString("19.99").Mul(n128.FromInt(3)), "59.97")
 
 	// The narrower decimal types.
