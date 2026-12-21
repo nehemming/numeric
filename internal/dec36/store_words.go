@@ -49,7 +49,7 @@ const (
 type store struct{ w0, w1, w2, w3 uint64 }
 
 // limbs returns the limbs of n.
-func (n Numeric) limbs() (z f32) {
+func (n Numeric) limbs() (z f256) {
 	n.unpack(&z)
 	return z
 }
@@ -57,7 +57,7 @@ func (n Numeric) limbs() (z f32) {
 // unpack sets z to the limbs of n. The general routines take their
 // operands this way, written where they will be read. Only the first
 // five limbs carry a flag.
-func (n Numeric) unpack(z *f32) {
+func (n Numeric) unpack(z *f256) {
 	d0 := n.s.w0 & digitMask
 	h0 := d0 / radix
 	z[0] = uint32(h0) | uint32(n.s.w0>>32)&flagBit
@@ -77,7 +77,7 @@ func (n Numeric) unpack(z *f32) {
 }
 
 // pack returns the value whose limbs are z.
-func (z *f32) pack() Numeric {
+func (z *f256) pack() Numeric {
 	return Numeric{store{
 		pair(z[0], z[1]) | uint64(z[0]&flagBit)<<32 | uint64(z[1]&flagBit)<<31,
 		pair(z[2], z[3]) | uint64(z[2]&flagBit)<<32 | uint64(z[3]&flagBit)<<31,
@@ -261,7 +261,7 @@ func (n Numeric) sumMarked(n2 Numeric, flip uint64) Numeric {
 
 // sumSlow is sum by the general routine.
 func (n Numeric) sumSlow(n2 Numeric, flip uint64) Numeric {
-	var x, y, z f32
+	var x, y, z f256
 	n.unpack(&x)
 	n2.unpack(&y)
 	fxAdd(z[:], x[:], y[:], flip != 0)
@@ -321,7 +321,7 @@ func (n Numeric) mul(n2 Numeric) Numeric {
 
 // mulSlow is mul by the general routine.
 func (n Numeric) mulSlow(n2 Numeric) Numeric {
-	var x, y, z f32
+	var x, y, z f256
 	n.unpack(&x)
 	n2.unpack(&y)
 	fxMul(z[:], x[:], y[:])
@@ -362,7 +362,7 @@ func (n Numeric) cmp(n2 Numeric) int {
 
 // cmpSlow is cmp by the general routine.
 func (n Numeric) cmpSlow(n2 Numeric) int {
-	var x, y f32
+	var x, y f256
 	n.unpack(&x)
 	n2.unpack(&y)
 	return fxCmp(x[:], y[:])
@@ -417,7 +417,7 @@ func (n Numeric) div(n2 Numeric) Numeric {
 
 // divSlow is div by the general routine.
 func (n Numeric) divSlow(n2 Numeric) Numeric {
-	var x, y, z f32
+	var x, y, z f256
 	n.unpack(&x)
 	n2.unpack(&y)
 	fxDiv(z[:], x[:], y[:])
@@ -456,7 +456,7 @@ func (n Numeric) round(places int, mode RoundMode) Numeric {
 
 // roundSlow is round by the general routine.
 func (n Numeric) roundSlow(places int, mode RoundMode) Numeric {
-	var x, z f32
+	var x, z f256
 	n.unpack(&x)
 	fxRound(z[:], x[:], places, mode)
 	return z.pack()
@@ -490,7 +490,7 @@ func (n Numeric) divRem(n2 Numeric) (quo, rem Numeric) {
 
 // divRemSlow is divRem by the general routine.
 func (n Numeric) divRemSlow(n2 Numeric) (quo, rem Numeric) {
-	var x, y, q, r f32
+	var x, y, q, r f256
 	n.unpack(&x)
 	n2.unpack(&y)
 	fxDivRem(q[:], r[:], x[:], y[:])
@@ -524,7 +524,7 @@ func (n Numeric) quantize(quantum Numeric, mode RoundMode) Numeric {
 
 // quantizeSlow is quantize by the general routine.
 func (n Numeric) quantizeSlow(quantum Numeric, mode RoundMode) Numeric {
-	var x, y, z f32
+	var x, y, z f256
 	n.unpack(&x)
 	quantum.unpack(&y)
 	fxQuantize(z[:], x[:], y[:], mode)
@@ -558,7 +558,7 @@ func (n Numeric) int64() (v int64, ok bool) {
 	hi, lo := x.w0&digitMask, x.w1&digitMask
 	u := hi*radix2 + lo
 	if x.w0&nanWord|x.w1&overWord != 0 || hi > 18 || u < lo {
-		var l f32
+		var l f256
 		n.unpack(&l)
 		return toInt64(l[:]) // NaN, or beyond an int64
 	}
@@ -574,8 +574,8 @@ func (n Numeric) int64() (v int64, ok bool) {
 	return int64(u), true
 }
 
-// f32FromInt returns v as a Numeric, as fromInt64 does.
-func f32FromInt(v int64) Numeric {
+// f256FromInt returns v as a Numeric, as fromInt64 does.
+func f256FromInt(v int64) Numeric {
 	u := uint64(v)
 	var sign uint64
 	if v < 0 {
@@ -593,16 +593,16 @@ func (n Numeric) float64() float64 {
 			return f
 		}
 	}
-	var l f32
+	var l f256
 	n.unpack(&l)
 	return toFloat64(l[:])
 }
 
-// store24 is the storage of a Numeric24.
-type store24 struct{ w0, w1, w2 uint64 }
+// store192 is the storage of a N192.
+type store192 struct{ w0, w1, w2 uint64 }
 
 // limbs returns the limbs of n.
-func (n Numeric24) limbs() (z f24) {
+func (n N192) limbs() (z f192) {
 	n.unpack(&z)
 	return z
 }
@@ -610,7 +610,7 @@ func (n Numeric24) limbs() (z f24) {
 // unpack sets z to the limbs of n. The general routines take their
 // operands this way, written where they will be read. Only the first
 // five limbs carry a flag.
-func (n Numeric24) unpack(z *f24) {
+func (n N192) unpack(z *f192) {
 	d0 := n.s.w0 & digitMask
 	h0 := d0 / radix
 	z[0] = uint32(h0) | uint32(n.s.w0>>32)&flagBit
@@ -626,8 +626,8 @@ func (n Numeric24) unpack(z *f24) {
 }
 
 // pack returns the value whose limbs are z.
-func (z *f24) pack() Numeric24 {
-	return Numeric24{store24{
+func (z *f192) pack() N192 {
+	return N192{store192{
 		pair(z[0], z[1]) | uint64(z[0]&flagBit)<<32 | uint64(z[1]&flagBit)<<31,
 		pair(z[2], z[3]) | uint64(z[2]&flagBit)<<32 | uint64(z[3]&flagBit)<<31,
 		pair(z[4], z[5]) | uint64(z[4]&flagBit)<<32,
@@ -635,32 +635,32 @@ func (z *f24) pack() Numeric24 {
 }
 
 // flags returns the flags of n, as getFlags does.
-func (n Numeric24) flags() uint32 {
+func (n N192) flags() uint32 {
 	return uint32(n.s.w0>>63) | uint32(n.s.w0>>62&1)<<1 | uint32(n.s.w1>>63)<<2 | uint32(n.s.w1>>62&1)<<3 | uint32(n.s.w2>>63)<<4
 }
 
-func (n Numeric24) isNaN() bool { return n.s.w0&nanWord != 0 }
+func (n N192) isNaN() bool { return n.s.w0&nanWord != 0 }
 
 // isZero reports whether n is zero: no digits, and not NaN.
-func (n Numeric24) isZero() bool {
+func (n N192) isZero() bool {
 	return (n.s.w0|n.s.w1|n.s.w2)&digitMask|n.s.w0&nanWord == 0
 }
 
 // differ reports whether n and n2 differ in their digits, and whether they
 // differ at all.
-func (n Numeric24) differ(n2 Numeric24) (digits, bits bool) {
+func (n N192) differ(n2 N192) (digits, bits bool) {
 	diff := (n.s.w0 ^ n2.s.w0) | (n.s.w1 ^ n2.s.w1) | (n.s.w2 ^ n2.s.w2)
 	return diff&digitMask != 0, diff != 0
 }
 
-func (n Numeric24) add(n2 Numeric24) Numeric24 { return n.sum(n2, 0) }
+func (n N192) add(n2 N192) N192 { return n.sum(n2, 0) }
 
-func (n Numeric24) sub(n2 Numeric24) Numeric24 { return n.sum(n2, signWord) }
+func (n N192) sub(n2 N192) N192 { return n.sum(n2, signWord) }
 
 // sum returns n + n2, or n - n2 when flip is signWord. Two exact values,
 // which is nearly every call, are done here with nothing but their digits
 // to carry; anything with a mark goes on to sumMarked.
-func (n Numeric24) sum(n2 Numeric24, flip uint64) Numeric24 {
+func (n N192) sum(n2 N192, flip uint64) N192 {
 	x0, x1, x2 := n.s.w0, n.s.w1, n.s.w2
 	y0, y1, y2 := n2.s.w0^flip, n2.s.w1, n2.s.w2
 	if (x0|y0)&nanWord|(x1|y1)&^digitMask|(x2|y2)&approxWord != 0 {
@@ -683,13 +683,13 @@ func (n Numeric24) sum(n2 Numeric24, flip uint64) Numeric24 {
 		if s0 >= radix2 {
 			return n.sumSlow(n2, flip) // out of range
 		}
-		return Numeric24{store24{s0 | x0&signWord, s1, s2}}
+		return N192{store192{s0 | x0&signWord, s1, s2}}
 	}
 	// Opposite signs: the larger magnitude less the smaller, with the sign of
 	// the larger, found as sumMarked finds it. Equal magnitudes leave exactly
 	// zero, which has no sign.
 	if (a0^b0)|(x1^y1)|(x2^y2) == 0 {
-		return Numeric24{}
+		return N192{}
 	}
 	_, lt := bits.Sub64(x2, y2, 0)
 	_, lt = bits.Sub64(x1, y1, lt)
@@ -707,13 +707,13 @@ func (n Numeric24) sum(n2 Numeric24, flip uint64) Numeric24 {
 		d1, br = d1+radix2, 1
 	}
 	d0 := ((a0 - b0) ^ swap) - swap - br
-	return Numeric24{store24{d0 | sign, d1, d2}}
+	return N192{store192{d0 | sign, d1, d2}}
 }
 
 // sumMarked is sum for any operands: it works out the marks of the result
 // as well as its digits, and hands NaN, an overflow and a result out of
 // range to the general routine.
-func (n Numeric24) sumMarked(n2 Numeric24, flip uint64) Numeric24 {
+func (n N192) sumMarked(n2 N192, flip uint64) N192 {
 	x0, x1, x2 := n.s.w0, n.s.w1, n.s.w2
 	y0, y1, y2 := n2.s.w0^flip, n2.s.w1, n2.s.w2
 	if (x0|y0)&nanWord|(x1|y1)&overWord != 0 {
@@ -742,7 +742,7 @@ func (n Numeric24) sumMarked(n2 Numeric24, flip uint64) Numeric24 {
 		if s0 >= radix2 {
 			return n.sumSlow(n2, flip) // out of range
 		}
-		return Numeric24{store24{s0 | x0&signWord, s1 | m1, s2 | m2}}
+		return N192{store192{s0 | x0&signWord, s1 | m1, s2 | m2}}
 	}
 	// Opposite signs. Digits that are the same cancel, and what is left is
 	// whatever an inexact operand dropped: with one, a zero of its sign;
@@ -755,7 +755,7 @@ func (n Numeric24) sumMarked(n2 Numeric24, flip uint64) Numeric24 {
 		case iy&^ix != 0:
 			sign = y0 & signWord
 		}
-		return Numeric24{store24{w0: sign, w1: m1, w2: m2}}
+		return N192{store192{w0: sign, w1: m1, w2: m2}}
 	}
 	// Otherwise the larger magnitude less the smaller, with the sign of the
 	// larger. Which is the larger is found without a branch, since with
@@ -782,12 +782,12 @@ func (n Numeric24) sumMarked(n2 Numeric24, flip uint64) Numeric24 {
 		d1, br = d1+radix2, 1
 	}
 	d0 := ((a0 - b0) ^ swap) - swap - br
-	return Numeric24{store24{d0 | sign, d1 | m1, d2 | m2}}
+	return N192{store192{d0 | sign, d1 | m1, d2 | m2}}
 }
 
 // sumSlow is sum by the general routine.
-func (n Numeric24) sumSlow(n2 Numeric24, flip uint64) Numeric24 {
-	var x, y, z f24
+func (n N192) sumSlow(n2 N192, flip uint64) N192 {
+	var x, y, z f192
 	n.unpack(&x)
 	n2.unpack(&y)
 	fxAdd(z[:], x[:], y[:], flip != 0)
@@ -795,7 +795,7 @@ func (n Numeric24) sumSlow(n2 Numeric24, flip uint64) Numeric24 {
 }
 
 // mul returns n * n2, truncated toward zero at the last decimal place.
-func (n Numeric24) mul(n2 Numeric24) Numeric24 {
+func (n N192) mul(n2 N192) N192 {
 	x, y := n.s, n2.s
 	if (x.w0|y.w0)&nanWord|(x.w1|y.w1)&overWord != 0 {
 		return n.mulSlow(n2) // NaN or an overflow
@@ -812,11 +812,11 @@ func (n Numeric24) mul(n2 Numeric24) Numeric24 {
 		// has none.
 		switch {
 		case inexact:
-			return Numeric24{store24{d0 | sign, d1 | inexactWord, d2}}
+			return N192{store192{d0 | sign, d1 | inexactWord, d2}}
 		case d0|d1|d2 != 0:
-			return Numeric24{store24{d0 | sign, d1, d2}}
+			return N192{store192{d0 | sign, d1, d2}}
 		}
-		return Numeric24{}
+		return N192{}
 	}
 	// A product with a factor that is not exact is approximate, with two
 	// exceptions, both for a truncated value times an exact one. Times zero
@@ -833,21 +833,21 @@ func (n Numeric24) mul(n2 Numeric24) Numeric24 {
 			case o.w2&approxWord != 0:
 			// An approximate value claims nothing, and nor does this.
 			case u == 0:
-				return Numeric24{} // exactly zero, which has no flags
+				return N192{} // exactly zero, which has no flags
 			default:
 				approx = 0
 			}
 			if u == 0 {
-				return Numeric24{store24{w1: inexactWord, w2: approxWord}}
+				return N192{store192{w1: inexactWord, w2: approxWord}}
 			}
 		}
 	}
-	return Numeric24{store24{d0 | sign, d1 | inexactWord, d2 | approx}}
+	return N192{store192{d0 | sign, d1 | inexactWord, d2 | approx}}
 }
 
 // mulSlow is mul by the general routine.
-func (n Numeric24) mulSlow(n2 Numeric24) Numeric24 {
-	var x, y, z f24
+func (n N192) mulSlow(n2 N192) N192 {
+	var x, y, z f192
 	n.unpack(&x)
 	n2.unpack(&y)
 	fxMul(z[:], x[:], y[:])
@@ -855,7 +855,7 @@ func (n Numeric24) mulSlow(n2 Numeric24) Numeric24 {
 }
 
 // cmp compares n with n2 as fxCmp does.
-func (n Numeric24) cmp(n2 Numeric24) int {
+func (n N192) cmp(n2 N192) int {
 	x, y := n.s, n2.s
 	if (x.w0|y.w0)&nanWord|(x.w1|y.w1)&overWord != 0 {
 		return n.cmpSlow(n2) // NaN or an overflow
@@ -885,15 +885,15 @@ func (n Numeric24) cmp(n2 Numeric24) int {
 }
 
 // cmpSlow is cmp by the general routine.
-func (n Numeric24) cmpSlow(n2 Numeric24) int {
-	var x, y f24
+func (n N192) cmpSlow(n2 N192) int {
+	var x, y f192
 	n.unpack(&x)
 	n2.unpack(&y)
 	return fxCmp(x[:], y[:])
 }
 
 // div returns n / n2, truncated toward zero at the last decimal place.
-func (n Numeric24) div(n2 Numeric24) Numeric24 {
+func (n N192) div(n2 N192) N192 {
 	x, y := n.s, n2.s
 	if (x.w0|y.w0)&nanWord|(x.w1|y.w1)&overWord != 0 {
 		return n.divSlow(n2) // NaN or an overflow
@@ -925,23 +925,23 @@ func (n Numeric24) div(n2 Numeric24) Numeric24 {
 		if x.w2&approxWord == 0 && y.w1&inexactWord|y.w2&approxWord == 0 && yd[2]|yd[3] == 0 {
 			approx = 0
 		}
-		return Numeric24{store24{q[1] | sign, q[2] | inexactWord, q[3] | approx}}
+		return N192{store192{q[1] | sign, q[2] | inexactWord, q[3] | approx}}
 	}
 	// Of two exact values the quotient is exact or, if digits were dropped,
 	// truncated, and then it keeps its sign even if nothing is left of it.
 	// An exact zero has none.
 	switch {
 	case dropped:
-		return Numeric24{store24{q[1] | sign, q[2] | inexactWord, q[3]}}
+		return N192{store192{q[1] | sign, q[2] | inexactWord, q[3]}}
 	case q[0]|q[1]|q[2]|q[3] == 0:
 		sign = 0
 	}
-	return Numeric24{store24{q[1] | sign, q[2], q[3]}}
+	return N192{store192{q[1] | sign, q[2], q[3]}}
 }
 
 // divSlow is div by the general routine.
-func (n Numeric24) divSlow(n2 Numeric24) Numeric24 {
-	var x, y, z f24
+func (n N192) divSlow(n2 N192) N192 {
+	var x, y, z f192
 	n.unpack(&x)
 	n2.unpack(&y)
 	fxDiv(z[:], x[:], y[:])
@@ -949,7 +949,7 @@ func (n Numeric24) divSlow(n2 Numeric24) Numeric24 {
 }
 
 // round returns n rounded to places decimal places.
-func (n Numeric24) round(places int, mode RoundMode) Numeric24 {
+func (n N192) round(places int, mode RoundMode) N192 {
 	x := n.s
 	inexact, approx := x.w1&inexactWord, x.w2&approxWord
 	if x.w0&nanWord|x.w1&overWord != 0 || places < 0 || !validMode(mode) || approx != 0 && inexact == 0 {
@@ -970,17 +970,17 @@ func (n Numeric24) round(places int, mode RoundMode) Numeric24 {
 		return n.roundSlow(places, mode) // out of range
 	}
 	if approx != 0 {
-		return Numeric24{store24{q[1] | sign, q[2] | inexactWord, q[3] | approxWord}}
+		return N192{store192{q[1] | sign, q[2] | inexactWord, q[3] | approxWord}}
 	}
 	if q[0]|q[1]|q[2]|q[3] == 0 {
 		sign = 0 // an exact zero has no sign
 	}
-	return Numeric24{store24{q[1] | sign, q[2], q[3]}}
+	return N192{store192{q[1] | sign, q[2], q[3]}}
 }
 
 // roundSlow is round by the general routine.
-func (n Numeric24) roundSlow(places int, mode RoundMode) Numeric24 {
-	var x, z f24
+func (n N192) roundSlow(places int, mode RoundMode) N192 {
+	var x, z f192
 	n.unpack(&x)
 	fxRound(z[:], x[:], places, mode)
 	return z.pack()
@@ -988,7 +988,7 @@ func (n Numeric24) roundSlow(places int, mode RoundMode) Numeric24 {
 
 // divRem returns the quotient of n / n2 cut to a whole number, and the
 // remainder, which takes the sign of n.
-func (n Numeric24) divRem(n2 Numeric24) (quo, rem Numeric24) {
+func (n N192) divRem(n2 N192) (quo, rem N192) {
 	x, y := n.s, n2.s
 	if (x.w0|y.w0)&nanWord|(x.w1|y.w1)&^digitMask|(x.w2|y.w2)&approxWord != 0 {
 		return n.divRemSlow(n2) // a NaN, an overflow or a value that is not exact
@@ -1009,12 +1009,12 @@ func (n Numeric24) divRem(n2 Numeric24) (quo, rem Numeric24) {
 	if r[0]|r[1]|r[2]|r[3] == 0 {
 		rs = 0
 	}
-	return Numeric24{store24{q[1] | qs, 0, 0}}, Numeric24{store24{r[1] | rs, r[2], r[3]}}
+	return N192{store192{q[1] | qs, 0, 0}}, N192{store192{r[1] | rs, r[2], r[3]}}
 }
 
 // divRemSlow is divRem by the general routine.
-func (n Numeric24) divRemSlow(n2 Numeric24) (quo, rem Numeric24) {
-	var x, y, q, r f24
+func (n N192) divRemSlow(n2 N192) (quo, rem N192) {
+	var x, y, q, r f192
 	n.unpack(&x)
 	n2.unpack(&y)
 	fxDivRem(q[:], r[:], x[:], y[:])
@@ -1022,13 +1022,13 @@ func (n Numeric24) divRemSlow(n2 Numeric24) (quo, rem Numeric24) {
 }
 
 // mod returns the remainder of n / n2.
-func (n Numeric24) mod(n2 Numeric24) Numeric24 {
+func (n N192) mod(n2 N192) N192 {
 	_, rem := n.divRem(n2)
 	return rem
 }
 
 // quantize returns the multiple of quantum nearest to n under mode.
-func (n Numeric24) quantize(quantum Numeric24, mode RoundMode) Numeric24 {
+func (n N192) quantize(quantum N192, mode RoundMode) N192 {
 	x, y := n.s, quantum.s
 	if (x.w0|y.w0)&nanWord|(x.w1|y.w1)&^digitMask|(x.w2|y.w2)&approxWord != 0 || !validMode(mode) {
 		return n.quantizeSlow(quantum, mode) // a NaN, an overflow or a value that is not exact
@@ -1043,12 +1043,12 @@ func (n Numeric24) quantize(quantum Numeric24, mode RoundMode) Numeric24 {
 	if q[0]|q[1]|q[2]|q[3] == 0 {
 		sign = 0 // an exact zero has no sign
 	}
-	return Numeric24{store24{q[1] | sign, q[2], q[3]}}
+	return N192{store192{q[1] | sign, q[2], q[3]}}
 }
 
 // quantizeSlow is quantize by the general routine.
-func (n Numeric24) quantizeSlow(quantum Numeric24, mode RoundMode) Numeric24 {
-	var x, y, z f24
+func (n N192) quantizeSlow(quantum N192, mode RoundMode) N192 {
+	var x, y, z f192
 	n.unpack(&x)
 	quantum.unpack(&y)
 	fxQuantize(z[:], x[:], y[:], mode)
@@ -1056,14 +1056,14 @@ func (n Numeric24) quantizeSlow(quantum Numeric24, mode RoundMode) Numeric24 {
 }
 
 // appendText appends the text of n to b.
-func (n Numeric24) appendText(b []byte) []byte {
+func (n N192) appendText(b []byte) []byte {
 	x := n.s
 	return appendTextWords(b, n.flags(), 0, x.w0&digitMask, x.w1&digitMask, x.w2&digitMask)
 }
 
 // neg returns n with its sign changed. NaN has none, and nor has an exact
 // zero.
-func (n Numeric24) neg() Numeric24 {
+func (n N192) neg() N192 {
 	if n.s.w0&nanWord != 0 || n.s.w1&inexactWord == 0 && (n.s.w0|n.s.w1|n.s.w2)&digitMask == 0 {
 		return n
 	}
@@ -1071,17 +1071,17 @@ func (n Numeric24) neg() Numeric24 {
 	return n
 }
 
-func (n Numeric24) abs() Numeric24 {
+func (n N192) abs() N192 {
 	n.s.w0 &^= signWord
 	return n
 }
 
 // int64 returns the whole part of n, as toInt64 does.
-func (n Numeric24) int64() (v int64, ok bool) {
+func (n N192) int64() (v int64, ok bool) {
 	x := n.s
 	u := x.w0 & digitMask
 	if x.w0&nanWord|x.w1&overWord != 0 {
-		var l f24
+		var l f192
 		n.unpack(&l)
 		return toInt64(l[:]) // NaN, or beyond an int64
 	}
@@ -1092,40 +1092,40 @@ func (n Numeric24) int64() (v int64, ok bool) {
 	return int64(u), true
 }
 
-// f24FromInt returns v as a Numeric24, as fromInt64 does.
-func f24FromInt(v int64) Numeric24 {
+// f192FromInt returns v as a N192, as fromInt64 does.
+func f192FromInt(v int64) N192 {
 	u := uint64(v)
 	var sign uint64
 	if v < 0 {
 		u, sign = -u, signWord // right for the most negative int64 too
 	}
 	if u >= radix2 {
-		var z f24
+		var z f192
 		fromInt64(z[:], v) // out of range
 		return z.pack()
 	}
-	return Numeric24{store24{u | sign, 0, 0}}
+	return N192{store192{u | sign, 0, 0}}
 }
 
 // float64 returns the float64 nearest n, as toFloat64 does.
-func (n Numeric24) float64() float64 {
+func (n N192) float64() float64 {
 	x := n.s
 	if x.w0&nanWord|x.w1&overWord == 0 {
 		if f, ok := floatWords(x.w0&digitMask, x.w1&digitMask, x.w2&digitMask, x.w0&signWord != 0); ok {
 			return f
 		}
 	}
-	var l f24
+	var l f192
 	n.unpack(&l)
 	return toFloat64(l[:])
 }
 
 // wide returns n as a Numeric.
-func (n Numeric24) wide() Numeric {
+func (n N192) wide() Numeric {
 	x := n.s
 	if x.w0&nanWord|x.w1&overWord != 0 {
-		var l f24
-		var z f32
+		var l f192
+		var z f256
 		n.unpack(&l)
 		convert(z[:], l[:])
 		return z.pack()
@@ -1133,16 +1133,16 @@ func (n Numeric24) wide() Numeric {
 	return Numeric{store{x.w0 & signWord, x.w0&digitMask | x.w1&inexactWord, x.w1&digitMask | x.w2&approxWord, x.w2 & digitMask}}
 }
 
-// narrow returns n as a Numeric24.
-func (n Numeric) narrow() Numeric24 {
+// narrow returns n as an N192.
+func (n Numeric) narrow() N192 {
 	x := n.s
 	if x.w0&(nanWord|digitMask)|x.w1&overWord != 0 {
 		// NaN, an overflow or a value too large for the narrower type.
-		var l f32
-		var z f24
+		var l f256
+		var z f192
 		n.unpack(&l)
 		convert(z[:], l[:])
 		return z.pack()
 	}
-	return Numeric24{store24{x.w0&signWord | x.w1&digitMask, x.w1&inexactWord | x.w2&digitMask, x.w2&approxWord | x.w3}}
+	return N192{store192{x.w0&signWord | x.w1&digitMask, x.w1&inexactWord | x.w2&digitMask, x.w2&approxWord | x.w3}}
 }

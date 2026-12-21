@@ -26,7 +26,7 @@ import (
 type decimal struct {
 	pkg      string // package name: n256
 	impl     string // internal package holding the arithmetic
-	implType string // its type there: Numeric or Numeric24
+	implType string // its type there: Numeric or N192
 	source   string // the file its methods are read from
 	bytes    int
 	whole    int // digits before the decimal point
@@ -34,15 +34,15 @@ type decimal struct {
 	narrower []string
 
 	// narrowed marks the type that has no arithmetic of its own: its
-	// storage is dec36.N16, and each operation is done on implType and cut
-	// short. See N16.
+	// storage is dec36.N128, and each operation is done on implType and cut
+	// short. See N128.
 	narrowed bool
 }
 
 // core is the internal type a value of d holds.
 func (d decimal) core() string {
 	if d.narrowed {
-		return "N16"
+		return "N128"
 	}
 	return d.implType
 }
@@ -58,16 +58,16 @@ func (d decimal) wide(v string) string {
 // wrap gives the expression for e, of implType, as a public value.
 func (d decimal) wrap(e string) string {
 	if d.narrowed {
-		return "Numeric{" + d.impl + ".Narrow16(" + e + ")}"
+		return "Numeric{" + d.impl + ".Narrow128(" + e + ")}"
 	}
 	return "Numeric{" + e + "}"
 }
 
-// own lists what dec36.N16 does itself, by the name it has there: methods
+// own lists what dec36.N128 does itself, by the name it has there: methods
 // under their own name, functions under the name of the one they stand for.
 var own = map[string]string{
 	"Round": "Round", "Quantize": "Quantize",
-	"Numeric24Sum": "N16Sum", "Numeric24Avg": "N16Avg", "Numeric24Parse": "N16Parse", "Numeric24ParseBytes": "N16ParseBytes",
+	"N192Sum": "N128Sum", "N192Avg": "N128Avg", "N192Parse": "N128Parse", "N192ParseBytes": "N128ParseBytes",
 }
 
 // byHand lists the methods of the narrowed type that its package writes out
@@ -78,8 +78,8 @@ var byHand = map[string]bool{
 
 var decimals = []decimal{
 	{pkg: "n256", impl: "dec36", implType: "Numeric", source: "internal/dec36/numeric.go", bytes: 32, whole: 36, frac: 36, narrower: []string{"n192", "n128"}},
-	{pkg: "n192", impl: "dec36", implType: "Numeric24", source: "internal/dec36/numeric24.go", bytes: 24, whole: 18, frac: 36, narrower: []string{"n128"}},
-	{pkg: "n128", impl: "dec36", implType: "Numeric24", source: "internal/dec36/numeric24.go", bytes: 16, whole: 18, frac: 18, narrowed: true},
+	{pkg: "n192", impl: "dec36", implType: "N192", source: "internal/dec36/n192.go", bytes: 24, whole: 18, frac: 36, narrower: []string{"n128"}},
+	{pkg: "n128", impl: "dec36", implType: "N192", source: "internal/dec36/n192.go", bytes: 16, whole: 18, frac: 18, narrowed: true},
 }
 
 func decimalByName(pkg string) decimal {
@@ -311,7 +311,7 @@ func (d decimal) forward(b *strings.Builder, x fn) {
 	case pointer && d.narrowed:
 		// Read into the wider value, and keep it only if that succeeded.
 		recv := x.recv[1:]
-		fmt.Fprintf(b, "\tw := %s.v.Wide()\n\terr := %s\n\tif err == nil {\n\t\t%s.v = %s.Narrow16(w)\n\t}\n\treturn err\n", recv, call, recv, d.impl)
+		fmt.Fprintf(b, "\tw := %s.v.Wide()\n\terr := %s\n\tif err == nil {\n\t\t%s.v = %s.Narrow128(w)\n\t}\n\treturn err\n", recv, call, recv, d.impl)
 	case len(x.results) == 0:
 		fmt.Fprintf(b, "\t%s\n", call)
 	case !wrapped:
@@ -431,14 +431,14 @@ const (
 		// The narrower value as this package's internal type, and back.
 		in, out := "x.Core()", "n.v"
 		if nd.narrowed {
-			in += ".Numeric24()"
+			in += ".N192()"
 		}
 		if nd.implType != d.implType {
 			in += ".Numeric()"
 			out += "." + nd.implType + "()"
 		}
 		if nd.narrowed {
-			out = d.impl + ".Narrow16(" + out + ")"
+			out = d.impl + ".Narrow128(" + out + ")"
 		}
 		loses := fmt.Sprintf("If the whole part of n\n// needs more than %d digits the result is an overflow; otherwise the\n// conversion is exact.", nd.whole)
 		switch {
@@ -466,7 +466,7 @@ func (n Numeric) %s() %s.Numeric { return %s.FromCore(%s) }
 		whole = d.impl + ".NumericFromWhole"
 	}
 	if d.narrowed {
-		whole = d.impl + ".N16FromWhole"
+		whole = d.impl + ".N128FromWhole"
 	}
 	for _, n := range integers {
 		up := strings.ToUpper(n)

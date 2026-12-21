@@ -267,7 +267,7 @@ func TestFormat(t *testing.T) {
 		t.Errorf("StringFixed(20) of 1.5 = %s", got)
 	}
 	if got := fmt.Sprintf("%#v", n192.MustFromString("2")); got != "n192.Numeric(2)" {
-		t.Errorf("%%#v of an n192 value = %s", got)
+		t.Errorf("%%#v of a n192 value = %s", got)
 	}
 	if got := fmt.Sprintf("%#v|%x", n256.MustFromString("2"), n256.MustFromString("2")); got != "n256.Numeric(2)|%!x(n256.Numeric=2)" {
 		t.Errorf("%%#v and %%x of an n256 value = %s", got)

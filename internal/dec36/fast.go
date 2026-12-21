@@ -26,7 +26,7 @@ import "math/bits"
 // wraps to a value with its top bit set, so each fits a uint32 and is tested
 // there.
 
-func (z *f24) add(x, y *f24, flip uint32) {
+func (z *f192) add(x, y *f192, flip uint32) {
 	x0, x1, x2, x3, x4, x5 := x[0], x[1], x[2], x[3], x[4], x[5]
 	y0, y1, y2, y3, y4, y5 := y[0]^flip, y[1], y[2], y[3], y[4], y[5]
 	if (x1|x2|y1|y2)&flagBit != 0 {
@@ -85,7 +85,7 @@ func (z *f24) add(x, y *f24, flip uint32) {
 		case iy&^ix != 0:
 			sign = y0 & flagBit
 		}
-		*z = f24{0: sign, 3: m3, 4: m4}
+		*z = f192{0: sign, 3: m3, 4: m4}
 		return
 	}
 	// Otherwise the larger magnitude less the smaller, with the sign of the
@@ -134,7 +134,7 @@ func (z *f24) add(x, y *f24, flip uint32) {
 	z[0], z[1], z[2], z[3], z[4], z[5] = d0|sign, d1, d2, d3|m3, d4|m4, d5
 }
 
-func (z *f24) mul(x, y *f24) {
+func (z *f192) mul(x, y *f192) {
 	if (x[1]|x[2]|y[1]|y[2])&flagBit != 0 {
 		fxMul(z[:], x[:], y[:]) // NaN or an overflow
 		return
@@ -178,7 +178,7 @@ func (z *f24) mul(x, y *f24) {
 				approx = 0
 			}
 			if u == 0 {
-				*z = f24{3: flagBit, 4: flagBit}
+				*z = f192{3: flagBit, 4: flagBit}
 				return
 			}
 		}
@@ -188,7 +188,7 @@ func (z *f24) mul(x, y *f24) {
 	z[4] |= approx
 }
 
-func (z *f32) add(x, y *f32, flip uint32) {
+func (z *f256) add(x, y *f256, flip uint32) {
 	x0, x1, x2, x3, x4, x5, x6, x7 := x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]
 	y0, y1, y2, y3, y4, y5, y6, y7 := y[0]^flip, y[1], y[2], y[3], y[4], y[5], y[6], y[7]
 	if (x1|x2|y1|y2)&flagBit != 0 {
@@ -257,7 +257,7 @@ func (z *f32) add(x, y *f32, flip uint32) {
 		case iy&^ix != 0:
 			sign = y0 & flagBit
 		}
-		*z = f32{0: sign, 3: m3, 4: m4}
+		*z = f256{0: sign, 3: m3, 4: m4}
 		return
 	}
 	// Otherwise the larger magnitude less the smaller, with the sign of the
@@ -318,7 +318,7 @@ func (z *f32) add(x, y *f32, flip uint32) {
 	z[0], z[1], z[2], z[3], z[4], z[5], z[6], z[7] = d0|sign, d1, d2, d3|m3, d4|m4, d5, d6, d7
 }
 
-func (z *f32) mul(x, y *f32) {
+func (z *f256) mul(x, y *f256) {
 	if (x[1]|x[2]|y[1]|y[2])&flagBit != 0 {
 		fxMul(z[:], x[:], y[:]) // NaN or an overflow
 		return
@@ -362,7 +362,7 @@ func (z *f32) mul(x, y *f32) {
 				approx = 0
 			}
 			if u == 0 {
-				*z = f32{3: flagBit, 4: flagBit}
+				*z = f256{3: flagBit, 4: flagBit}
 				return
 			}
 		}

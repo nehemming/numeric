@@ -16,15 +16,15 @@ func TestMemoryLayout(t *testing.T) {
 	if s := unsafe.Sizeof(Numeric{}); s != 32 {
 		t.Fatalf("Numeric is %d bytes", s)
 	}
-	if s := unsafe.Sizeof(Numeric24{}); s != 24 {
-		t.Fatalf("Numeric24 is %d bytes", s)
+	if s := unsafe.Sizeof(N192{}); s != 24 {
+		t.Fatalf("N192 is %d bytes", s)
 	}
 	limbs := func(s string) [8]uint32 {
 		n := MustFromString(s)
 		return *(*[8]uint32)(unsafe.Pointer(&n))
 	}
-	limbs24 := func(s string) [6]uint32 {
-		n := Numeric24MustFromString(s)
+	limbs192 := func(s string) [6]uint32 {
+		n := N192MustFromString(s)
 		return *(*[6]uint32)(unsafe.Pointer(&n))
 	}
 	const nines = 999999999
@@ -52,8 +52,8 @@ func TestMemoryLayout(t *testing.T) {
 		"~~0.5": {0, 0, 500000000, top, top, 0},
 		"<1":    {nines, nines, top | nines, nines, nines, nines},
 	} {
-		if got := limbs24(text); got != want {
-			t.Errorf("Numeric24 %s is %#x, want %#x", text, got, want)
+		if got := limbs192(text); got != want {
+			t.Errorf("N192 %s is %#x, want %#x", text, got, want)
 		}
 	}
 }

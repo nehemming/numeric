@@ -29,7 +29,7 @@ import (
 // No operation on a Numeric allocates except those that must return a new
 // string or byte slice.
 type Numeric struct {
-	v dec36.N16
+	v dec36.N128
 }
 
 // Zero returns the number zero, which is also the zero value of Numeric.
@@ -38,15 +38,15 @@ func Zero() Numeric { return Numeric{} }
 // Core returns the value as the module's internal type. It is how the other
 // packages of this module convert between the numeric types; code outside
 // the module cannot name the type and has no use for it.
-func (n Numeric) Core() dec36.N16 { return n.v }
+func (n Numeric) Core() dec36.N128 { return n.v }
 
 // FromCore is the reverse of Core.
-func FromCore(v dec36.N16) Numeric { return Numeric{v} }
+func FromCore(v dec36.N128) Numeric { return Numeric{v} }
 
 // cores views vals as the internal values they hold. A Numeric is a struct
 // of exactly one field of that type, so the two slices have the same layout.
-func cores(vals []Numeric) []dec36.N16 {
-	return unsafe.Slice((*dec36.N16)(unsafe.Pointer(unsafe.SliceData(vals))), len(vals)) //nolint:gosec // same layout, see above
+func cores(vals []Numeric) []dec36.N128 {
+	return unsafe.Slice((*dec36.N128)(unsafe.Pointer(unsafe.SliceData(vals))), len(vals)) //nolint:gosec // same layout, see above
 }
 
 // RoundMode selects how Round and Quantize treat the digits they discard.
@@ -152,14 +152,14 @@ const (
 // Check IsExact, or use Parse, which makes all of those errors, for text
 // from outside the program.
 func FromString(s string) (Numeric, error) {
-	r0, r1 := dec36.Numeric24FromString(s)
-	return Numeric{dec36.Narrow16(r0)}, r1
+	r0, r1 := dec36.N192FromString(s)
+	return Numeric{dec36.Narrow128(r0)}, r1
 }
 
 // FromBytes is FromString for a byte slice. It does not retain b.
 func FromBytes(b []byte) (Numeric, error) {
-	r0, r1 := dec36.Numeric24FromBytes(b)
-	return Numeric{dec36.Narrow16(r0)}, r1
+	r0, r1 := dec36.N192FromBytes(b)
+	return Numeric{dec36.Narrow128(r0)}, r1
 }
 
 // Parse reads a plain number, and is the function to use on text that is not
@@ -171,26 +171,26 @@ func FromBytes(b []byte) (Numeric, error) {
 // of range, and one with more decimal places than the type has. As for
 // FromString, the result is NaN whenever there is an error.
 func Parse(s string) (Numeric, error) {
-	r0, r1 := dec36.N16Parse(s)
+	r0, r1 := dec36.N128Parse(s)
 	return Numeric{r0}, r1
 }
 
 // ParseBytes is the strict parser for a byte slice. It does not retain b.
 func ParseBytes(b []byte) (Numeric, error) {
-	r0, r1 := dec36.N16ParseBytes(b)
+	r0, r1 := dec36.N128ParseBytes(b)
 	return Numeric{r0}, r1
 }
 
 // MustFromString is FromString for text known to be valid, such as a constant
 // in source code. It panics if s cannot be parsed.
 func MustFromString(s string) Numeric {
-	return Numeric{dec36.Narrow16(dec36.Numeric24MustFromString(s))}
+	return Numeric{dec36.Narrow128(dec36.N192MustFromString(s))}
 }
 
 // FromInt returns i as a Numeric. If i is outside the range of the type the
 // result is an overflow.
 func FromInt(i int64) Numeric {
-	return Numeric{dec36.Narrow16(dec36.Numeric24FromInt(i))}
+	return Numeric{dec36.Narrow128(dec36.N192FromInt(i))}
 }
 
 // FromFloat64 returns the shortest decimal that round-trips to f, which is
@@ -202,17 +202,17 @@ func FromInt(i int64) Numeric {
 // A float64 carries at most 17 significant digits, so prefer FromString or
 // FromInt whenever the exact decimal value is known.
 func FromFloat64(f float64) Numeric {
-	return Numeric{dec36.Narrow16(dec36.Numeric24FromFloat64(f))}
+	return Numeric{dec36.Narrow128(dec36.N192FromFloat64(f))}
 }
 
 // One returns 1, or -1 if isNeg is true.
 func One(isNeg bool) Numeric {
-	return Numeric{dec36.Narrow16(dec36.Numeric24One(isNeg))}
+	return Numeric{dec36.Narrow128(dec36.N192One(isNeg))}
 }
 
 // NaN returns a Numeric that is not a number.
 func NaN() Numeric {
-	return Numeric{dec36.Narrow16(dec36.Numeric24NaN())}
+	return Numeric{dec36.Narrow128(dec36.N192NaN())}
 }
 
 // Sum returns the sum of vals, or zero if there are none.
@@ -222,7 +222,7 @@ func NaN() Numeric {
 // where max.Add(1).Sub(1) is NaN, the overflow in the middle having lost
 // track of the value.
 func Sum(vals ...Numeric) Numeric {
-	return Numeric{dec36.N16Sum(cores(vals)...)}
+	return Numeric{dec36.N128Sum(cores(vals)...)}
 }
 
 // Avg returns the arithmetic mean of vals, truncated toward zero at the last
@@ -232,19 +232,19 @@ func Sum(vals ...Numeric) Numeric {
 // The total is accumulated exactly, so the mean of values near the top of the
 // range is correct even though their sum is out of range.
 func Avg(vals ...Numeric) Numeric {
-	return Numeric{dec36.N16Avg(cores(vals)...)}
+	return Numeric{dec36.N128Avg(cores(vals)...)}
 }
 
 // ValidateIntRange returns an error wrapping ErrIntegerOutOfRange if i cannot
 // be held by a Numeric.
 func ValidateIntRange(i int64) error {
-	return dec36.Numeric24ValidateIntRange(i)
+	return dec36.N192ValidateIntRange(i)
 }
 
 // ValidateFloatRange returns an error wrapping ErrFloatOutOfRange if f is NaN,
 // infinite, or too large to be held by a Numeric.
 func ValidateFloatRange(f float64) error {
-	return dec36.Numeric24ValidateFloatRange(f)
+	return dec36.N192ValidateFloatRange(f)
 }
 
 // Add returns n + n2. The sum of exact values is exact. The sum of a
@@ -252,7 +252,7 @@ func ValidateFloatRange(f float64) error {
 // sum of values that are not exact is approximate; see the package
 // documentation.
 func (n Numeric) Add(n2 Numeric) Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Add(n2.v.Wide()))}
+	return Numeric{dec36.Narrow128(n.v.Wide().Add(n2.v.Wide()))}
 }
 
 // Sub returns n - n2, under the same rules as Add. Taking a truncated value
@@ -260,7 +260,7 @@ func (n Numeric) Add(n2 Numeric) Numeric {
 // unit in the last place less than the difference of the digits: 1 less ~0.3
 // is ~0.699999999999999999999999999999999999.
 func (n Numeric) Sub(n2 Numeric) Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Sub(n2.v.Wide()))}
+	return Numeric{dec36.Narrow128(n.v.Wide().Sub(n2.v.Wide()))}
 }
 
 // Mul returns n * n2, truncated toward zero at the last decimal place. If any
@@ -270,7 +270,7 @@ func (n Numeric) Sub(n2 Numeric) Numeric {
 // truncated or a certain overflow, when the product is exactly zero. Zero
 // times a value that claims nothing is an approximate zero.
 func (n Numeric) Mul(n2 Numeric) Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Mul(n2.v.Wide()))}
+	return Numeric{dec36.Narrow128(n.v.Wide().Mul(n2.v.Wide()))}
 }
 
 // Div returns n / n2, truncated toward zero at the last decimal place. If the
@@ -281,7 +281,7 @@ func (n Numeric) Mul(n2 Numeric) Numeric {
 // true quotient, cut short. Any other quotient of values that are not exact
 // is approximate.
 func (n Numeric) Div(n2 Numeric) Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Div(n2.v.Wide()))}
+	return Numeric{dec36.Narrow128(n.v.Wide().Div(n2.v.Wide()))}
 }
 
 // DivRem returns the integer quotient of n / n2, truncated toward zero, and
@@ -300,13 +300,13 @@ func (n Numeric) Div(n2 Numeric) Numeric {
 // marked approximate.
 func (n Numeric) DivRem(n2 Numeric) (q Numeric, r Numeric) {
 	r0, r1 := n.v.Wide().DivRem(n2.v.Wide())
-	return Numeric{dec36.Narrow16(r0)}, Numeric{dec36.Narrow16(r1)}
+	return Numeric{dec36.Narrow128(r0)}, Numeric{dec36.Narrow128(r1)}
 }
 
 // Mod returns the remainder of n / n2, as DivRem does. Unlike DivRem it never
 // overflows, because the quotient is not needed.
 func (n Numeric) Mod(n2 Numeric) Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Mod(n2.v.Wide()))}
+	return Numeric{dec36.Narrow128(n.v.Wide().Mod(n2.v.Wide()))}
 }
 
 // Pow returns n raised to the integer power exp.
@@ -327,17 +327,17 @@ func (n Numeric) Mod(n2 Numeric) Numeric {
 // power is NaN, as division by zero is. An overflow raised to a positive
 // power is an overflow, and to a negative power NaN.
 func (n Numeric) Pow(exp int) Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Pow(exp))}
+	return Numeric{dec36.Narrow128(n.v.Wide().Pow(exp))}
 }
 
 // Neg returns -n. The negation of zero is zero.
 func (n Numeric) Neg() Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Neg())}
+	return Numeric{dec36.Narrow128(n.v.Wide().Neg())}
 }
 
 // Abs returns the absolute value of n.
 func (n Numeric) Abs() Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Abs())}
+	return Numeric{dec36.Narrow128(n.v.Wide().Abs())}
 }
 
 // Round returns n rounded to the given number of decimal places using mode.
@@ -380,12 +380,12 @@ func (n Numeric) Scale() int {
 
 // Floor returns the largest integer not greater than n.
 func (n Numeric) Floor() Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Floor())}
+	return Numeric{dec36.Narrow128(n.v.Wide().Floor())}
 }
 
 // Ceil returns the smallest integer not less than n.
 func (n Numeric) Ceil() Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Ceil())}
+	return Numeric{dec36.Narrow128(n.v.Wide().Ceil())}
 }
 
 // Quantize returns the multiple of quantum nearest to n under mode, for
@@ -452,14 +452,14 @@ func (n Numeric) IsGreaterEqual(n2 Numeric) bool {
 // truly lie on either side of it, so the result is the one the digits give,
 // marked approximate.
 func (n Numeric) Min(n2 Numeric) Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Min(n2.v.Wide()))}
+	return Numeric{dec36.Narrow128(n.v.Wide().Min(n2.v.Wide()))}
 }
 
 // Max returns the larger of n and n2, or NaN if either is NaN. Ties between
 // values that differ only in their marks are broken as for Min, and a value
 // that is not to be relied on makes the result approximate as it does there.
 func (n Numeric) Max(n2 Numeric) Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().Max(n2.v.Wide()))}
+	return Numeric{dec36.Narrow128(n.v.Wide().Max(n2.v.Wide()))}
 }
 
 // Sign returns -1 if n is negative, +1 if it is positive, and 0 if it is zero
@@ -541,7 +541,7 @@ func (n Numeric) IsApproximate() bool {
 // result, for instance to store it, having decided that its digits are good
 // enough. NaN and overflow are returned as they are.
 func (n Numeric) AsExact() Numeric {
-	return Numeric{dec36.Narrow16(n.v.Wide().AsExact())}
+	return Numeric{dec36.Narrow128(n.v.Wide().AsExact())}
 }
 
 // IsUnderOverNaN reports whether n is NaN, has overflowed, or is inexact. It
@@ -623,7 +623,7 @@ func (n *Numeric) UnmarshalText(text []byte) error {
 	w := n.v.Wide()
 	err := w.UnmarshalText(text)
 	if err == nil {
-		n.v = dec36.Narrow16(w)
+		n.v = dec36.Narrow128(w)
 	}
 	return err
 }
@@ -647,7 +647,7 @@ func (n *Numeric) UnmarshalJSON(data []byte) error {
 	w := n.v.Wide()
 	err := w.UnmarshalJSON(data)
 	if err == nil {
-		n.v = dec36.Narrow16(w)
+		n.v = dec36.Narrow128(w)
 	}
 	return err
 }
@@ -689,7 +689,7 @@ func (n Numeric) Format(f fmt.State, verb rune) {
 
 // FromI128 returns the integer v as a Numeric. A value with more than 18 digits
 // is too large, and gives an overflow.
-func FromI128(v i128.Int) Numeric { return Numeric{dec36.N16FromWhole(convert.FromI128(v))} }
+func FromI128(v i128.Int) Numeric { return Numeric{dec36.N128FromWhole(convert.FromI128(v))} }
 
 // I128 returns the whole part of n as an integer of package i128: n with its
 // decimal places cut off, toward zero. ok is false, and the result zero, if
@@ -706,7 +706,7 @@ func (n Numeric) I128() (v i128.Int, ok bool) {
 
 // FromU128 returns the integer v as a Numeric. A value with more than 18 digits
 // is too large, and gives an overflow.
-func FromU128(v u128.Int) Numeric { return Numeric{dec36.N16FromWhole(convert.FromU128(v))} }
+func FromU128(v u128.Int) Numeric { return Numeric{dec36.N128FromWhole(convert.FromU128(v))} }
 
 // U128 returns the whole part of n as an integer of package u128: n with its
 // decimal places cut off, toward zero. ok is false, and the result zero, if
@@ -723,7 +723,7 @@ func (n Numeric) U128() (v u128.Int, ok bool) {
 
 // FromI256 returns the integer v as a Numeric. A value with more than 18 digits
 // is too large, and gives an overflow.
-func FromI256(v i256.Int) Numeric { return Numeric{dec36.N16FromWhole(convert.FromI256(v))} }
+func FromI256(v i256.Int) Numeric { return Numeric{dec36.N128FromWhole(convert.FromI256(v))} }
 
 // I256 returns the whole part of n as an integer of package i256: n with its
 // decimal places cut off, toward zero. ok is false, and the result zero, if
@@ -740,7 +740,7 @@ func (n Numeric) I256() (v i256.Int, ok bool) {
 
 // FromU256 returns the integer v as a Numeric. A value with more than 18 digits
 // is too large, and gives an overflow.
-func FromU256(v u256.Int) Numeric { return Numeric{dec36.N16FromWhole(convert.FromU256(v))} }
+func FromU256(v u256.Int) Numeric { return Numeric{dec36.N128FromWhole(convert.FromU256(v))} }
 
 // U256 returns the whole part of n as an integer of package u256: n with its
 // decimal places cut off, toward zero. ok is false, and the result zero, if

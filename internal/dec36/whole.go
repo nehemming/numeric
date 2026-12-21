@@ -10,7 +10,7 @@ const wholeLimit = radix * radix
 // Whole returns the whole part of n, cut short toward zero, and its sign.
 // ok is false if n is NaN or an overflow.
 func (n Numeric) Whole() (neg bool, hi, lo uint64, ok bool) {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	f := getFlags(x[:])
 	return f&flagNeg != 0,
@@ -21,8 +21,8 @@ func (n Numeric) Whole() (neg bool, hi, lo uint64, ok bool) {
 
 // Whole returns the whole part of n, cut short toward zero, and its sign.
 // ok is false if n is NaN or an overflow. hi is always zero.
-func (n Numeric24) Whole() (neg bool, hi, lo uint64, ok bool) {
-	var x f24
+func (n N192) Whole() (neg bool, hi, lo uint64, ok bool) {
+	var x f192
 	n.unpack(&x)
 	f := getFlags(x[:])
 	return f&flagNeg != 0, 0, uint64(x[0]&valMask)*radix + uint64(x[1]&valMask), f&(flagNaN|flagOver) == 0
@@ -30,12 +30,12 @@ func (n Numeric24) Whole() (neg bool, hi, lo uint64, ok bool) {
 
 // Whole returns the whole part of n, cut short toward zero, and its sign.
 // ok is false if n is NaN or an overflow. hi is always zero.
-func (n N16) Whole() (neg bool, hi, lo uint64, ok bool) { return n.Wide().Whole() }
+func (n N128) Whole() (neg bool, hi, lo uint64, ok bool) { return n.Wide().Whole() }
 
 // NumericFromWhole returns the whole number hi * 1e18 + lo, negative if neg.
 // If fits is false, or a part is 1e18 or more, the result is an overflow.
 func NumericFromWhole(neg bool, hi, lo uint64, fits bool) Numeric {
-	var z f32
+	var z f256
 	var f uint32
 	if neg {
 		f = flagNeg
@@ -49,10 +49,10 @@ func NumericFromWhole(neg bool, hi, lo uint64, fits bool) Numeric {
 	return z.pack()
 }
 
-// Numeric24FromWhole returns the whole number lo, negative if neg. If fits is
+// N192FromWhole returns the whole number lo, negative if neg. If fits is
 // false, hi is not zero or lo is 1e18 or more, the result is an overflow.
-func Numeric24FromWhole(neg bool, hi, lo uint64, fits bool) Numeric24 {
-	var z f24
+func N192FromWhole(neg bool, hi, lo uint64, fits bool) N192 {
+	var z f192
 	var f uint32
 	if neg {
 		f = flagNeg
@@ -66,7 +66,7 @@ func Numeric24FromWhole(neg bool, hi, lo uint64, fits bool) Numeric24 {
 	return z.pack()
 }
 
-// N16FromWhole is Numeric24FromWhole for an N16.
-func N16FromWhole(neg bool, hi, lo uint64, fits bool) N16 {
-	return Narrow16(Numeric24FromWhole(neg, hi, lo, fits))
+// N128FromWhole is N192FromWhole for an N128.
+func N128FromWhole(neg bool, hi, lo uint64, fits bool) N128 {
+	return Narrow128(N192FromWhole(neg, hi, lo, fits))
 }

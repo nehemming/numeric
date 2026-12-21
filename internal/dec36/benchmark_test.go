@@ -14,7 +14,7 @@ import (
 //	go test -run '^$' -bench . -benchmem
 //
 // BenchmarkNumeric holds the core operations on the default type, and
-// BenchmarkPow covers both types. The BenchmarkNumeric24 functions are the
+// BenchmarkPow covers both types. The BenchmarkN192 functions are the
 // full set on the compact type, which is the layout the package began with
 // and so the one its earlier timings can be compared against.
 //
@@ -22,7 +22,7 @@ import (
 // cannot discard the work being measured.
 
 var (
-	sinkN   Numeric24
+	sinkN   N192
 	sinkW   Numeric
 	sinkB   bool
 	sinkI   int
@@ -34,12 +34,12 @@ var (
 )
 
 var (
-	a    = Numeric24MustFromString("12345.6789")
-	b    = Numeric24MustFromString("987.654")
-	c    = Numeric24MustFromString("12345.6")
-	d    = Numeric24MustFromString("1.2")
-	wide = Numeric24MustFromString("123456789012345678.123456789012345678901234567890123456")
-	tiny = Numeric24MustFromString("0.000000000000000000000000000987654321")
+	a    = N192MustFromString("12345.6789")
+	b    = N192MustFromString("987.654")
+	c    = N192MustFromString("12345.6")
+	d    = N192MustFromString("1.2")
+	wide = N192MustFromString("123456789012345678.123456789012345678901234567890123456")
+	tiny = N192MustFromString("0.000000000000000000000000000987654321")
 
 	aw   = a.Numeric()
 	bw   = b.Numeric()
@@ -47,143 +47,143 @@ var (
 	smlw = tiny.Numeric()
 )
 
-func BenchmarkNumeric24FromString(bm *testing.B) {
+func BenchmarkN192FromString(bm *testing.B) {
 	for bm.Loop() {
-		sinkN, errSink = Numeric24FromString("12345.6789")
+		sinkN, errSink = N192FromString("12345.6789")
 	}
 }
 
-func BenchmarkNumeric24FromStringLong(bm *testing.B) {
+func BenchmarkN192FromStringLong(bm *testing.B) {
 	for bm.Loop() {
-		sinkN, errSink = Numeric24FromString("123456789012345678.123456789012345678901234567890123456")
+		sinkN, errSink = N192FromString("123456789012345678.123456789012345678901234567890123456")
 	}
 }
 
-func BenchmarkNumeric24FromBytes(bm *testing.B) {
+func BenchmarkN192FromBytes(bm *testing.B) {
 	in := []byte("12345.6789")
 	for bm.Loop() {
-		sinkN, errSink = Numeric24FromBytes(in)
+		sinkN, errSink = N192FromBytes(in)
 	}
 }
 
-func BenchmarkNumeric24FromInt(bm *testing.B) {
+func BenchmarkN192FromInt(bm *testing.B) {
 	for bm.Loop() {
-		sinkN = Numeric24FromInt(1234567890123)
+		sinkN = N192FromInt(1234567890123)
 	}
 }
 
-func BenchmarkNumeric24FromFloat64(bm *testing.B) {
+func BenchmarkN192FromFloat64(bm *testing.B) {
 	for bm.Loop() {
-		sinkN = Numeric24FromFloat64(12345.6789)
+		sinkN = N192FromFloat64(12345.6789)
 	}
 }
 
-func BenchmarkNumeric24Add(bm *testing.B) {
+func BenchmarkN192Add(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = a.Add(b)
 	}
 }
 
-func BenchmarkNumeric24Sub(bm *testing.B) {
+func BenchmarkN192Sub(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = a.Sub(b)
 	}
 }
 
-func BenchmarkNumeric24Mul(bm *testing.B) {
+func BenchmarkN192Mul(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = a.Mul(b)
 	}
 }
 
-func BenchmarkNumeric24MulFull(bm *testing.B) {
+func BenchmarkN192MulFull(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = tiny.Mul(wide)
 	}
 }
 
-func BenchmarkNumeric24DivSimpler(bm *testing.B) {
+func BenchmarkN192DivSimpler(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = c.Div(d)
 	}
 }
 
-func BenchmarkNumeric24Div(bm *testing.B) {
+func BenchmarkN192Div(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = a.Div(b)
 	}
 }
 
-func BenchmarkNumeric24DivFull(bm *testing.B) {
+func BenchmarkN192DivFull(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = wide.Div(a)
 	}
 }
 
-func BenchmarkNumeric24DivRem(bm *testing.B) {
+func BenchmarkN192DivRem(bm *testing.B) {
 	for bm.Loop() {
 		sinkN, _ = a.DivRem(b)
 	}
 }
 
-func BenchmarkNumeric24Mod(bm *testing.B) {
+func BenchmarkN192Mod(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = a.Mod(b)
 	}
 }
 
-func BenchmarkNumeric24Round(bm *testing.B) {
+func BenchmarkN192Round(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = a.Round(2, RoundHalfUp)
 	}
 }
 
-func BenchmarkNumeric24Quantize(bm *testing.B) {
-	tick := Numeric24MustFromString("0.25")
+func BenchmarkN192Quantize(bm *testing.B) {
+	tick := N192MustFromString("0.25")
 	for bm.Loop() {
 		sinkN = a.Quantize(tick, RoundHalfEven)
 	}
 }
 
-func BenchmarkNumeric24Abs(bm *testing.B) {
+func BenchmarkN192Abs(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = a.Abs()
 	}
 }
 
-func BenchmarkNumeric24Neg(bm *testing.B) {
+func BenchmarkN192Neg(bm *testing.B) {
 	for bm.Loop() {
 		sinkN = a.Neg()
 	}
 }
 
-func BenchmarkNumeric24IsZero(bm *testing.B) {
+func BenchmarkN192IsZero(bm *testing.B) {
 	for bm.Loop() {
 		sinkB = a.IsZero()
 	}
 }
 
-func BenchmarkNumeric24IsEqual(bm *testing.B) {
+func BenchmarkN192IsEqual(bm *testing.B) {
 	for bm.Loop() {
 		sinkB = a.IsEqual(b)
 	}
 }
 
-func BenchmarkNumeric24Cmp(bm *testing.B) {
+func BenchmarkN192Cmp(bm *testing.B) {
 	for bm.Loop() {
 		sinkI = a.Cmp(b)
 	}
 }
 
-func BenchmarkNumeric24Sum(bm *testing.B) {
+func BenchmarkN192Sum(bm *testing.B) {
 	for bm.Loop() {
-		sinkN = Numeric24Sum(a, b, c, d)
+		sinkN = N192Sum(a, b, c, d)
 	}
 }
 
-func BenchmarkNumeric24Avg(bm *testing.B) {
+func BenchmarkN192Avg(bm *testing.B) {
 	for bm.Loop() {
-		sinkN = Numeric24Avg(a, b, c, d)
+		sinkN = N192Avg(a, b, c, d)
 	}
 }
 
@@ -206,104 +206,104 @@ func BenchmarkPow(bm *testing.B) {
 		{"squareInexact", "1.234567890123456789012345678", 2},
 		{"cubeInexact", "1.234567890123456789012345678", 3},
 	} {
-		x := Numeric24MustFromString(tc.base)
-		x32 := x.Numeric()
-		bm.Run("Numeric24/"+tc.name, func(bm *testing.B) {
+		x := N192MustFromString(tc.base)
+		x256 := x.Numeric()
+		bm.Run("N192/"+tc.name, func(bm *testing.B) {
 			for bm.Loop() {
 				sinkN = x.Pow(tc.exp)
 			}
 		})
 		bm.Run("Numeric/"+tc.name, func(bm *testing.B) {
 			for bm.Loop() {
-				sinkW = x32.Pow(tc.exp)
+				sinkW = x256.Pow(tc.exp)
 			}
 		})
 	}
 }
 
-func BenchmarkNumeric24Float64(bm *testing.B) {
+func BenchmarkN192Float64(bm *testing.B) {
 	for bm.Loop() {
 		sinkF = a.Float64()
 	}
 }
 
-func BenchmarkNumeric24Float64Integer(bm *testing.B) {
-	n := Numeric24FromInt(1234567890123)
+func BenchmarkN192Float64Integer(bm *testing.B) {
+	n := N192FromInt(1234567890123)
 	for bm.Loop() {
 		sinkF = n.Float64()
 	}
 }
 
-func BenchmarkNumeric24Int(bm *testing.B) {
+func BenchmarkN192Int(bm *testing.B) {
 	for bm.Loop() {
 		sinkI64 = a.Int()
 	}
 }
 
-func BenchmarkNumeric24String(bm *testing.B) {
+func BenchmarkN192String(bm *testing.B) {
 	for bm.Loop() {
 		sinkS = a.String()
 	}
 }
 
-func BenchmarkNumeric24StringLong(bm *testing.B) {
+func BenchmarkN192StringLong(bm *testing.B) {
 	for bm.Loop() {
 		sinkS = wide.String()
 	}
 }
 
-func BenchmarkNumeric24AppendText(bm *testing.B) {
+func BenchmarkN192AppendText(bm *testing.B) {
 	buf := make([]byte, 0, 128)
 	for bm.Loop() {
 		sinkBuf, _ = a.AppendText(buf[:0])
 	}
 }
 
-func BenchmarkNumeric24AppendFixed(bm *testing.B) {
+func BenchmarkN192AppendFixed(bm *testing.B) {
 	buf := make([]byte, 0, 128)
 	for bm.Loop() {
 		sinkBuf = a.AppendFixed(buf[:0], 2)
 	}
 }
 
-func BenchmarkNumeric24MarshalText(bm *testing.B) {
+func BenchmarkN192MarshalText(bm *testing.B) {
 	for bm.Loop() {
 		sinkBuf, _ = a.MarshalText()
 	}
 }
 
-func BenchmarkNumeric24UnmarshalText(bm *testing.B) {
+func BenchmarkN192UnmarshalText(bm *testing.B) {
 	text, _ := a.MarshalText()
-	var x Numeric24
+	var x N192
 	for bm.Loop() {
 		errSink = x.UnmarshalText(text)
 	}
 }
 
-func BenchmarkNumeric24MarshalJSON(bm *testing.B) {
+func BenchmarkN192MarshalJSON(bm *testing.B) {
 	for bm.Loop() {
 		sinkBuf, _ = a.MarshalJSON()
 	}
 }
 
-func BenchmarkNumeric24UnmarshalJSON(bm *testing.B) {
+func BenchmarkN192UnmarshalJSON(bm *testing.B) {
 	data, _ := a.MarshalJSON()
-	var x Numeric24
+	var x N192
 	for bm.Loop() {
 		errSink = x.UnmarshalJSON(data)
 	}
 }
 
-func BenchmarkNumeric24AppendBinary(bm *testing.B) {
+func BenchmarkN192AppendBinary(bm *testing.B) {
 	buf := make([]byte, 0, 64)
 	for bm.Loop() {
 		sinkBuf, _ = a.AppendBinary(buf[:0])
 	}
 }
 
-func BenchmarkNumeric24UnmarshalBinary(bm *testing.B) {
+func BenchmarkN192UnmarshalBinary(bm *testing.B) {
 	data, _ := a.MarshalBinary()
-	var x Numeric24
+	var x N192
 	for bm.Loop() {
 		errSink = x.UnmarshalBinary(data)
 	}
@@ -312,7 +312,7 @@ func BenchmarkNumeric24UnmarshalBinary(bm *testing.B) {
 // BenchmarkFormat measures the Formatter itself. The value is boxed once,
 // outside the loop: boxing is a cost of fmt's variadic interface that no
 // implementation of Format can avoid.
-func BenchmarkNumeric24Format(bm *testing.B) {
+func BenchmarkN192Format(bm *testing.B) {
 	for _, format := range []string{"%v", "%d", "%.2f", "%10.2f", "%g"} {
 		bm.Run(format, func(bm *testing.B) {
 			var boxed any = a
@@ -428,7 +428,7 @@ func BenchmarkNumeric(bm *testing.B) {
 	})
 	bm.Run("Narrow", func(bm *testing.B) {
 		for bm.Loop() {
-			sinkN = aw.Numeric24()
+			sinkN = aw.N192()
 		}
 	})
 }
@@ -445,20 +445,20 @@ func BenchmarkArithmeticOps(bm *testing.B) {
 	}
 	ops := []struct {
 		name string
-		op   func(a, b Numeric24) Numeric24
+		op   func(a, b N192) N192
 	}{
-		{"add", Numeric24.Add},
-		{"sub", Numeric24.Sub},
-		{"mul", Numeric24.Mul},
-		{"div", Numeric24.Div},
+		{"add", N192.Add},
+		{"sub", N192.Sub},
+		{"mul", N192.Mul},
+		{"div", N192.Div},
 	}
 	for _, in := range inputs {
-		x, y := Numeric24MustFromString(in.a), Numeric24MustFromString(in.b)
+		x, y := N192MustFromString(in.a), N192MustFromString(in.b)
 		for _, op := range ops {
 			if op.name == "div" && y.IsZero() {
 				continue
 			}
-			bm.Run("Numeric24/"+op.name+"/"+in.a+"_"+in.b, func(bm *testing.B) {
+			bm.Run("N192/"+op.name+"/"+in.a+"_"+in.b, func(bm *testing.B) {
 				for bm.Loop() {
 					sinkN = op.op(x, y)
 				}
@@ -474,32 +474,32 @@ func BenchmarkArithmeticOps(bm *testing.B) {
 // measure throughput where a real calculation waits for each result.
 func BenchmarkWorstCase(bm *testing.B) {
 	// Every limb non-zero in both operands, with the product in range.
-	mx := Numeric24MustFromString("123456789.123456789123456789123456789123456789")
-	my := Numeric24MustFromString("987654321.987654321987654321987654321987654321")
+	mx := N192MustFromString("123456789.123456789123456789123456789123456789")
+	my := N192MustFromString("987654321.987654321987654321987654321987654321")
 	// A divisor of four limbs, and one of a single limb.
-	long := Numeric24MustFromString("7.000000001000000002000000003")
-	three := Numeric24MustFromString("3")
+	long := N192MustFromString("7.000000001000000002000000003")
+	three := N192MustFromString("3")
 	// A factor so close to one that a chain of products stays in range.
-	step := Numeric24MustFromString("1.000000000100000000020000000003")
+	step := N192MustFromString("1.000000000100000000020000000003")
 
 	// Pairs of varied size and sign, taken in an order that does not repeat
 	// within a run: a processor learns a short repeating sequence of
 	// branches by heart, and would then show none of the cost of guessing
 	// wrong. The tables fit the first-level cache.
 	const varied = 2048
-	var px, py [varied]Numeric24
+	var px, py [varied]N192
 	next := func(i uint32) uint32 { return i*1664525 + 1013904223 } // a full-period generator
 	pick := func(i uint32) int { return int(i >> 16 % varied) }
 	r := seeded(1)
 	for i := range px {
-		px[i] = Numeric24FromInt(r.Int63n(2_000_000_000) - 1_000_000_000).Div(Numeric24FromInt(1 + r.Int63n(1_000_000)))
-		py[i] = Numeric24FromInt(r.Int63n(2_000_000) - 1_000_000).Div(Numeric24FromInt(1 + r.Int63n(1_000)))
+		px[i] = N192FromInt(r.Int63n(2_000_000_000) - 1_000_000_000).Div(N192FromInt(1 + r.Int63n(1_000_000)))
+		py[i] = N192FromInt(r.Int63n(2_000_000) - 1_000_000).Div(N192FromInt(1 + r.Int63n(1_000)))
 		if py[i].IsZero() {
-			py[i] = Numeric24One(false)
+			py[i] = N192One(false)
 		}
 	}
 
-	bm.Run("Numeric24/MulEveryLimb", func(bm *testing.B) {
+	bm.Run("N192/MulEveryLimb", func(bm *testing.B) {
 		for bm.Loop() {
 			sinkN = mx.Mul(my)
 		}
@@ -510,7 +510,7 @@ func BenchmarkWorstCase(bm *testing.B) {
 			sinkW = x.Mul(y)
 		}
 	})
-	bm.Run("Numeric24/DivFourLimbDivisor", func(bm *testing.B) {
+	bm.Run("N192/DivFourLimbDivisor", func(bm *testing.B) {
 		for bm.Loop() {
 			sinkN = wide.Div(long)
 		}
@@ -521,7 +521,7 @@ func BenchmarkWorstCase(bm *testing.B) {
 			sinkW = bigw.Div(y)
 		}
 	})
-	bm.Run("Numeric24/DivByInteger", func(bm *testing.B) {
+	bm.Run("N192/DivByInteger", func(bm *testing.B) {
 		for bm.Loop() {
 			sinkN = a.Div(three)
 		}
@@ -532,12 +532,12 @@ func BenchmarkWorstCase(bm *testing.B) {
 			sinkW = aw.Div(y)
 		}
 	})
-	bm.Run("Numeric24/MulChain", func(bm *testing.B) {
-		acc := Numeric24One(false)
+	bm.Run("N192/MulChain", func(bm *testing.B) {
+		acc := N192One(false)
 		for bm.Loop() {
 			acc = acc.Mul(step)
 			if acc.HasOverflow() {
-				acc = Numeric24One(false)
+				acc = N192One(false)
 			}
 		}
 		sinkN = acc
@@ -556,12 +556,12 @@ func BenchmarkWorstCase(bm *testing.B) {
 	// each added to the total before it. Every step waits for the last, and
 	// neither the sign of an amount nor which of the two is larger can be
 	// predicted.
-	var cents [varied]Numeric24
+	var cents [varied]N192
 	for i := range cents {
-		cents[i] = Numeric24FromInt(r.Int63n(2_000_000) - 1_000_000).Div(Numeric24FromInt(100))
+		cents[i] = N192FromInt(r.Int63n(2_000_000) - 1_000_000).Div(N192FromInt(100))
 	}
-	bm.Run("Numeric24/AddChain", func(bm *testing.B) {
-		var acc Numeric24
+	bm.Run("N192/AddChain", func(bm *testing.B) {
+		var acc N192
 		for bm.Loop() {
 			acc = acc.Add(d)
 		}
@@ -575,8 +575,8 @@ func BenchmarkWorstCase(bm *testing.B) {
 		}
 		sinkW = acc
 	})
-	bm.Run("Numeric24/Balance", func(bm *testing.B) {
-		var acc Numeric24
+	bm.Run("N192/Balance", func(bm *testing.B) {
+		var acc N192
 		var i uint32
 		for bm.Loop() {
 			acc = acc.Add(cents[pick(i)])
@@ -597,7 +597,7 @@ func BenchmarkWorstCase(bm *testing.B) {
 		}
 		sinkW = acc
 	})
-	bm.Run("Numeric24/MixedSub", func(bm *testing.B) {
+	bm.Run("N192/MixedSub", func(bm *testing.B) {
 		var i uint32
 		for bm.Loop() {
 			sinkN = cents[pick(i)].Sub(cents[pick(i+1<<16)])
@@ -606,13 +606,13 @@ func BenchmarkWorstCase(bm *testing.B) {
 	})
 	for _, op := range []struct {
 		name string
-		op   func(a, b Numeric24) Numeric24
+		op   func(a, b N192) N192
 	}{
-		{"Add", Numeric24.Add},
-		{"Mul", Numeric24.Mul},
-		{"Div", Numeric24.Div},
+		{"Add", N192.Add},
+		{"Mul", N192.Mul},
+		{"Div", N192.Div},
 	} {
-		bm.Run("Numeric24/Varied"+op.name, func(bm *testing.B) {
+		bm.Run("N192/Varied"+op.name, func(bm *testing.B) {
 			var i uint32
 			for bm.Loop() {
 				sinkN = op.op(px[pick(i)], py[pick(i)])
@@ -656,25 +656,25 @@ func BenchmarkBand(bm *testing.B) {
 // divided goes on to add and multiply. These take the general path, where
 // the exact operands of the other benchmarks take the short one.
 func BenchmarkMarked(bm *testing.B) {
-	third := Numeric24FromInt(1).Div(Numeric24FromInt(3))    // ~0.333...
-	seventh := Numeric24FromInt(22).Div(Numeric24FromInt(7)) // ~3.142857...
-	rough := third.Mul(seventh)                              // ~~1.047...
-	price := Numeric24MustFromString("101.25")
+	third := N192FromInt(1).Div(N192FromInt(3))    // ~0.333...
+	seventh := N192FromInt(22).Div(N192FromInt(7)) // ~3.142857...
+	rough := third.Mul(seventh)                    // ~~1.047...
+	price := N192MustFromString("101.25")
 	for _, tc := range []struct {
 		name string
-		x, y Numeric24
-		op   func(a, b Numeric24) Numeric24
+		x, y N192
+		op   func(a, b N192) N192
 		wide func(a, b Numeric) Numeric
 	}{
-		{"AddTruncatedExact", third, price, Numeric24.Add, Numeric.Add},
-		{"SubTruncatedExact", price, third, Numeric24.Sub, Numeric.Sub},
-		{"AddTruncatedTruncated", third, seventh, Numeric24.Add, Numeric.Add},
-		{"AddApproximate", rough, price, Numeric24.Add, Numeric.Add},
-		{"MulTruncatedExact", third, price, Numeric24.Mul, Numeric.Mul},
-		{"MulApproximate", rough, seventh, Numeric24.Mul, Numeric.Mul},
-		{"DivTruncatedExact", seventh, price, Numeric24.Div, Numeric.Div},
+		{"AddTruncatedExact", third, price, N192.Add, Numeric.Add},
+		{"SubTruncatedExact", price, third, N192.Sub, Numeric.Sub},
+		{"AddTruncatedTruncated", third, seventh, N192.Add, Numeric.Add},
+		{"AddApproximate", rough, price, N192.Add, Numeric.Add},
+		{"MulTruncatedExact", third, price, N192.Mul, Numeric.Mul},
+		{"MulApproximate", rough, seventh, N192.Mul, Numeric.Mul},
+		{"DivTruncatedExact", seventh, price, N192.Div, Numeric.Div},
 	} {
-		bm.Run("Numeric24/"+tc.name, func(bm *testing.B) {
+		bm.Run("N192/"+tc.name, func(bm *testing.B) {
 			x, y := tc.x, tc.y
 			for bm.Loop() {
 				sinkN = tc.op(x, y)
@@ -723,9 +723,9 @@ func BenchmarkJSON(bm *testing.B) {
 			errSink = rec.Price.MarshalJSONTo(enc)
 		}
 	})
-	bm.Run("MarshalJSONTo/Numeric24", func(bm *testing.B) {
+	bm.Run("MarshalJSONTo/N192", func(bm *testing.B) {
 		enc := jsontext.NewEncoder(io.Discard)
-		price := rec.Price.Numeric24()
+		price := rec.Price.N192()
 		for bm.Loop() {
 			errSink = price.MarshalJSONTo(enc)
 		}

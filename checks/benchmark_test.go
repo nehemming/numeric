@@ -22,10 +22,10 @@ var benchInputs = []struct{ a, b string }{
 }
 
 var (
-	sinkDecimal   decimal.Decimal
-	sinkNumeric24 numeric.N192
-	sinkWide      numeric.Numeric
-	sinkString    string
+	sinkDecimal decimal.Decimal
+	sinkN192    numeric.N192
+	sinkWide    numeric.Numeric
+	sinkString  string
 )
 
 func BenchmarkArithmeticOps(b *testing.B) {
@@ -55,9 +55,9 @@ func BenchmarkArithmeticOps(b *testing.B) {
 				}
 			})
 			if op.name != "div36" {
-				b.Run("Numeric24"+name, func(b *testing.B) {
+				b.Run("N192"+name, func(b *testing.B) {
 					for b.Loop() {
-						sinkNumeric24 = op.num(na, nb)
+						sinkN192 = op.num(na, nb)
 					}
 				})
 				b.Run("Numeric"+name, func(b *testing.B) {
@@ -77,9 +77,9 @@ func BenchmarkParse(b *testing.B) {
 				sinkDecimal, _ = decimal.NewFromString(in)
 			}
 		})
-		b.Run("Numeric24/"+in, func(b *testing.B) {
+		b.Run("N192/"+in, func(b *testing.B) {
 			for b.Loop() {
-				sinkNumeric24, _ = numeric.N192FromString(in)
+				sinkN192, _ = numeric.N192FromString(in)
 			}
 		})
 		b.Run("Numeric/"+in, func(b *testing.B) {
@@ -99,7 +99,7 @@ func BenchmarkString(b *testing.B) {
 				sinkString = d.String()
 			}
 		})
-		b.Run("Numeric24/"+in, func(b *testing.B) {
+		b.Run("N192/"+in, func(b *testing.B) {
 			for b.Loop() {
 				sinkString = n.String()
 			}
@@ -121,9 +121,9 @@ func BenchmarkRound(b *testing.B) {
 			sinkDecimal = d.RoundBank(2)
 		}
 	})
-	b.Run("Numeric24", func(b *testing.B) {
+	b.Run("N192", func(b *testing.B) {
 		for b.Loop() {
-			sinkNumeric24 = n.Round(2, numeric.RoundHalfEven)
+			sinkN192 = n.Round(2, numeric.RoundHalfEven)
 		}
 	})
 	b.Run("Numeric", func(b *testing.B) {
@@ -154,9 +154,9 @@ func BenchmarkPow(b *testing.B) {
 				sinkDecimal, _ = d.PowInt32(int32(tc.exp))
 			}
 		})
-		b.Run("Numeric24/"+tc.name, func(b *testing.B) {
+		b.Run("N192/"+tc.name, func(b *testing.B) {
 			for b.Loop() {
-				sinkNumeric24 = n.Pow(tc.exp)
+				sinkN192 = n.Pow(tc.exp)
 			}
 		})
 		b.Run("Numeric/"+tc.name, func(b *testing.B) {
@@ -181,9 +181,9 @@ func BenchmarkAvg(b *testing.B) {
 			sinkDecimal = decimal.Avg(ds[0], ds[1:]...)
 		}
 	})
-	b.Run("Numeric24", func(b *testing.B) {
+	b.Run("N192", func(b *testing.B) {
 		for b.Loop() {
-			sinkNumeric24 = numeric.N192Avg(ns...)
+			sinkN192 = numeric.N192Avg(ns...)
 		}
 	})
 	b.Run("Numeric", func(b *testing.B) {

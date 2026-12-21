@@ -197,37 +197,41 @@ func TestZeroAllocationsFromOutside(t *testing.T) {
 // whatever order the items are in.
 func TestBandDoesNotAllocate(t *testing.T) {
 	type level struct{ Price, Qty numeric.Numeric }
-	type level24 struct{ Price, Qty numeric.N192 }
+	type level192 struct{ Price, Qty numeric.N192 }
 	var (
-		sorted, shuffled     [512]level
-		sorted24, shuffled24 [512]level24
-		out                  = make([]level, 0, 512)
-		out24                = make([]level24, 0, 512)
-		tick                 = numeric.MustFromString("0.25")
-		tick24               = tick.N192()
+		sorted, shuffled       [512]level
+		sorted192, shuffled192 [512]level192
+		out                    = make([]level, 0, 512)
+		out192                 = make([]level192, 0, 512)
+		tick                   = numeric.MustFromString("0.25")
+		tick192                = tick.N192()
 	)
 	for i := range sorted {
 		p := numeric.FromInt(int64(10_000 + i)).Div(numeric.FromInt(100))
 		j := (i * 197) % len(sorted) // 197 and 512 share no factor: a fixed shuffle
 		sorted[i] = level{p, numeric.FromInt(int64(i + 1))}
 		shuffled[j] = sorted[i]
-		sorted24[i] = level24{p.N192(), sorted[i].Qty.N192()}
-		shuffled24[j] = sorted24[i]
+		sorted192[i] = level192{p.N192(), sorted[i].Qty.N192()}
+		shuffled192[j] = sorted192[i]
 	}
 	price := func(l *level) *numeric.Numeric { return &l.Price }
 	add := func(band, l *level) { band.Qty = band.Qty.Add(l.Qty) }
-	price24 := func(l *level24) *numeric.N192 { return &l.Price }
-	add24 := func(band, l *level24) { band.Qty = band.Qty.Add(l.Qty) }
+	price192 := func(l *level192) *numeric.N192 { return &l.Price }
+	add192 := func(band, l *level192) { band.Qty = band.Qty.Add(l.Qty) }
 	floor := func(p numeric.Numeric) numeric.Numeric { return p.Floor() }
 
 	extRun(t, []extCase{
 		{"Band sorted", 0, func() { out = numeric.Band(out[:0], sorted[:], tick, numeric.RoundFloor, price, add) }},
 		{"Band shuffled", 0, func() { out = numeric.Band(out[:0], shuffled[:], tick, numeric.RoundCeiling, price, add) }},
 		{"BandFunc", 0, func() { out = numeric.BandFunc(out[:0], shuffled[:], floor, price, add) }},
-		{"Band Numeric24 sorted", 0, func() { out24 = numeric.N192Band(out24[:0], sorted24[:], tick24, numeric.RoundFloor, price24, add24) }},
-		{"Band Numeric24 shuffled", 0, func() { out24 = numeric.N192Band(out24[:0], shuffled24[:], tick24, numeric.RoundFloor, price24, add24) }},
+		{"Band N192 sorted", 0, func() {
+			out192 = numeric.N192Band(out192[:0], sorted192[:], tick192, numeric.RoundFloor, price192, add192)
+		}},
+		{"Band N192 shuffled", 0, func() {
+			out192 = numeric.N192Band(out192[:0], shuffled192[:], tick192, numeric.RoundFloor, price192, add192)
+		}},
 	})
-	if len(out) == 0 || len(out24) != 21 {
-		t.Errorf("%d and %d bands", len(out), len(out24))
+	if len(out) == 0 || len(out192) != 21 {
+		t.Errorf("%d and %d bands", len(out), len(out192))
 	}
 }

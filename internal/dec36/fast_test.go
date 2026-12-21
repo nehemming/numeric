@@ -53,11 +53,11 @@ func fastOperands[T num[T]](t *testing.T, k kind[T], r *rand.Rand, count int) []
 	return out
 }
 
-// general32 and general24 do one operation by the general routines alone:
+// general256 and general192 do one operation by the general routines alone:
 // the operands as limbs, fxAdd, fxMul or fxCmp, and the result packed again.
-func general32(x, y Numeric) (sum, diff, prod, quo Numeric, order int) {
+func general256(x, y Numeric) (sum, diff, prod, quo Numeric, order int) {
 	xl, yl := x.limbs(), y.limbs()
-	var s, d, p, q f32
+	var s, d, p, q f256
 	fxAdd(s[:], xl[:], yl[:], false)
 	fxAdd(d[:], xl[:], yl[:], true)
 	fxMul(p[:], xl[:], yl[:])
@@ -65,9 +65,9 @@ func general32(x, y Numeric) (sum, diff, prod, quo Numeric, order int) {
 	return s.pack(), d.pack(), p.pack(), q.pack(), fxCmp(xl[:], yl[:])
 }
 
-func general24(x, y Numeric24) (sum, diff, prod, quo Numeric24, order int) {
+func general192(x, y N192) (sum, diff, prod, quo N192, order int) {
 	xl, yl := x.limbs(), y.limbs()
-	var s, d, p, q f24
+	var s, d, p, q f192
 	fxAdd(s[:], xl[:], yl[:], false)
 	fxAdd(d[:], xl[:], yl[:], true)
 	fxMul(p[:], xl[:], yl[:])
@@ -82,13 +82,13 @@ func TestFastPathsMatchGeneral(t *testing.T) {
 		count = 150
 	}
 
-	wide := fastOperands(t, kind32, r, count)
+	wide := fastOperands(t, kind256, r, count)
 	checked, marked, handedOn := 0, 0, 0
 	for _, xs := range wide {
 		x := MustFromString(xs)
 		for _, ys := range wide {
 			y := MustFromString(ys)
-			sum, diff, prod, quo, order := general32(x, y)
+			sum, diff, prod, quo, order := general256(x, y)
 			if got := x.add(y); got != sum {
 				t.Fatalf("Numeric %s + %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), sum, sum.limbs())
 			}
@@ -101,7 +101,7 @@ func TestFastPathsMatchGeneral(t *testing.T) {
 			if got := x.div(y); got != quo {
 				t.Fatalf("Numeric %s / %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), quo, quo.limbs())
 			}
-			var wq, wr, wm f32
+			var wq, wr, wm f256
 			xl, yl := x.limbs(), y.limbs()
 			fxDivRem(wq[:], wr[:], xl[:], yl[:])
 			fxDivRem(nil, wm[:], xl[:], yl[:])
@@ -112,7 +112,7 @@ func TestFastPathsMatchGeneral(t *testing.T) {
 				t.Fatalf("Numeric %s mod %s: the short path gives %s, the general one %s", xs, ys, got, wm.pack())
 			}
 			for _, mode := range quantizeModes {
-				var wz f32
+				var wz f256
 				fxQuantize(wz[:], xl[:], yl[:], mode)
 				if got := x.quantize(y, mode); got != wz.pack() {
 					t.Fatalf("Numeric %s to a multiple of %s, mode %d: the short path gives %s, the general one %s", xs, ys, mode, got, wz.pack())
@@ -131,43 +131,43 @@ func TestFastPathsMatchGeneral(t *testing.T) {
 		}
 	}
 
-	narrow := fastOperands(t, kind24, r, count)
+	narrow := fastOperands(t, kind192, r, count)
 	for _, xs := range narrow {
-		x := Numeric24MustFromString(xs)
+		x := N192MustFromString(xs)
 		for _, ys := range narrow {
-			y := Numeric24MustFromString(ys)
-			sum, diff, prod, quo, order := general24(x, y)
+			y := N192MustFromString(ys)
+			sum, diff, prod, quo, order := general192(x, y)
 			if got := x.add(y); got != sum {
-				t.Fatalf("Numeric24 %s + %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), sum, sum.limbs())
+				t.Fatalf("N192 %s + %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), sum, sum.limbs())
 			}
 			if got := x.sub(y); got != diff {
-				t.Fatalf("Numeric24 %s - %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), diff, diff.limbs())
+				t.Fatalf("N192 %s - %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), diff, diff.limbs())
 			}
 			if got := x.mul(y); got != prod {
-				t.Fatalf("Numeric24 %s * %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), prod, prod.limbs())
+				t.Fatalf("N192 %s * %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), prod, prod.limbs())
 			}
 			if got := x.div(y); got != quo {
-				t.Fatalf("Numeric24 %s / %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), quo, quo.limbs())
+				t.Fatalf("N192 %s / %s: the short path gives %s (%x), the general one %s (%x)", xs, ys, got, got.limbs(), quo, quo.limbs())
 			}
-			var wq, wr, wm f24
+			var wq, wr, wm f192
 			xl, yl := x.limbs(), y.limbs()
 			fxDivRem(wq[:], wr[:], xl[:], yl[:])
 			fxDivRem(nil, wm[:], xl[:], yl[:])
 			if gq, gr := x.divRem(y); gq != wq.pack() || gr != wr.pack() {
-				t.Fatalf("Numeric24 %s divided by %s with remainder: the short path gives %s and %s, the general one %s and %s", xs, ys, gq, gr, wq.pack(), wr.pack())
+				t.Fatalf("N192 %s divided by %s with remainder: the short path gives %s and %s, the general one %s and %s", xs, ys, gq, gr, wq.pack(), wr.pack())
 			}
 			if got := x.mod(y); got != wm.pack() {
-				t.Fatalf("Numeric24 %s mod %s: the short path gives %s, the general one %s", xs, ys, got, wm.pack())
+				t.Fatalf("N192 %s mod %s: the short path gives %s, the general one %s", xs, ys, got, wm.pack())
 			}
 			for _, mode := range quantizeModes {
-				var wz f24
+				var wz f192
 				fxQuantize(wz[:], xl[:], yl[:], mode)
 				if got := x.quantize(y, mode); got != wz.pack() {
-					t.Fatalf("Numeric24 %s to a multiple of %s, mode %d: the short path gives %s, the general one %s", xs, ys, mode, got, wz.pack())
+					t.Fatalf("N192 %s to a multiple of %s, mode %d: the short path gives %s, the general one %s", xs, ys, mode, got, wz.pack())
 				}
 			}
 			if got := x.cmp(y); got != order {
-				t.Fatalf("Numeric24 %s compared with %s: the short path gives %d, the general one %d", xs, ys, got, order)
+				t.Fatalf("N192 %s compared with %s: the short path gives %d, the general one %d", xs, ys, got, order)
 			}
 			checked += 7 + len(quantizeModes)
 			if !x.IsExact() || !y.IsExact() {
@@ -197,10 +197,10 @@ func TestShortPathsOfOneValue(t *testing.T) {
 	sameFloat := func(a, b float64) bool { return math.Float64bits(a) == math.Float64bits(b) }
 	rounded, carried := 0, 0
 
-	for _, s := range append(fastOperands(t, kind32, r, count), roundingOperands(kind32.wholeDigits)...) {
+	for _, s := range append(fastOperands(t, kind256, r, count), roundingOperands(kind256.wholeDigits)...) {
 		x := MustFromString(s)
 		l := x.limbs()
-		var z f32
+		var z f256
 		for _, mode := range modes {
 			for _, p := range append(places, r.Intn(fracDigits)) {
 				fxRound(z[:], l[:], p, mode)
@@ -233,23 +233,23 @@ func TestShortPathsOfOneValue(t *testing.T) {
 		if got, want := x.float64(), toFloat64(l[:]); !sameFloat(got, want) {
 			t.Fatalf("Numeric %s as a float64: the short path gives %v, the general one %v", s, got, want)
 		}
-		var n f24
+		var n f192
 		convert(n[:], l[:])
 		if got, want := x.narrow(), n.pack(); got != want {
-			t.Fatalf("Numeric %s as a Numeric24: the short path gives %s (%x), the general one %s (%x)", s, got, got.limbs(), want, want.limbs())
+			t.Fatalf("Numeric %s as a N192: the short path gives %s (%x), the general one %s (%x)", s, got, got.limbs(), want, want.limbs())
 		}
 	}
 
-	for _, s := range append(fastOperands(t, kind24, r, count), roundingOperands(kind24.wholeDigits)...) {
-		x := Numeric24MustFromString(s)
+	for _, s := range append(fastOperands(t, kind192, r, count), roundingOperands(kind192.wholeDigits)...) {
+		x := N192MustFromString(s)
 		l := x.limbs()
-		var z f24
+		var z f192
 		for _, mode := range modes {
 			for _, p := range append(places, r.Intn(fracDigits)) {
 				fxRound(z[:], l[:], p, mode)
 				want := z.pack()
 				if got := x.round(p, mode); got != want {
-					t.Fatalf("Numeric24 %s rounded to %d places, mode %d: the short path gives %s (%x), the general one %s (%x)", s, p, mode, got, got.limbs(), want, want.limbs())
+					t.Fatalf("N192 %s rounded to %d places, mode %d: the short path gives %s (%x), the general one %s (%x)", s, p, mode, got, got.limbs(), want, want.limbs())
 				}
 				rounded++
 				if want.HasOverflow() && !x.HasOverflow() {
@@ -259,27 +259,27 @@ func TestShortPathsOfOneValue(t *testing.T) {
 		}
 		fxNeg(z[:], l[:])
 		if got, want := x.neg(), z.pack(); got != want {
-			t.Fatalf("Numeric24 -(%s): the short path gives %s, the general one %s", s, got, want)
+			t.Fatalf("N192 -(%s): the short path gives %s, the general one %s", s, got, want)
 		}
 		fxAbs(z[:], l[:])
 		if got, want := x.abs(), z.pack(); got != want {
-			t.Fatalf("Numeric24 |%s|: the short path gives %s, the general one %s", s, got, want)
+			t.Fatalf("N192 |%s|: the short path gives %s, the general one %s", s, got, want)
 		}
-		checkText(t, "Numeric24 "+s, x.appendText, appendText(nil, l[:]))
+		checkText(t, "N192 "+s, x.appendText, appendText(nil, l[:]))
 		if got, want := x.String(), string(appendText(nil, l[:])); got != want {
-			t.Fatalf("Numeric24 %s: String gives %q, the general routine %q", s, got, want)
+			t.Fatalf("N192 %s: String gives %q, the general routine %q", s, got, want)
 		}
 		gi, gok := x.int64()
 		if wi, wok := toInt64(l[:]); gi != wi || gok != wok {
-			t.Fatalf("Numeric24 %s as an int64: the short path gives %d, %t; the general one %d, %t", s, gi, gok, wi, wok)
+			t.Fatalf("N192 %s as an int64: the short path gives %d, %t; the general one %d, %t", s, gi, gok, wi, wok)
 		}
 		if got, want := x.float64(), toFloat64(l[:]); !sameFloat(got, want) {
-			t.Fatalf("Numeric24 %s as a float64: the short path gives %v, the general one %v", s, got, want)
+			t.Fatalf("N192 %s as a float64: the short path gives %v, the general one %v", s, got, want)
 		}
-		var w f32
+		var w f256
 		convert(w[:], l[:])
 		if got, want := x.wide(), w.pack(); got != want {
-			t.Fatalf("Numeric24 %s as a Numeric: the short path gives %s (%x), the general one %s (%x)", s, got, got.limbs(), want, want.limbs())
+			t.Fatalf("N192 %s as a Numeric: the short path gives %s (%x), the general one %s (%x)", s, got, got.limbs(), want, want.limbs())
 		}
 	}
 	if rounded < 100_000 || carried < 100 {
@@ -299,7 +299,7 @@ func TestQuantizeWithALargeRemainder(t *testing.T) {
 	} {
 		x, step := MustFromString(c.x), MustFromString(c.step)
 		for _, mode := range quantizeModes {
-			var wz f32
+			var wz f256
 			xl, yl := x.limbs(), step.limbs()
 			fxQuantize(wz[:], xl[:], yl[:], mode)
 			if got := x.quantize(step, mode); got != wz.pack() {
@@ -321,22 +321,22 @@ func TestQuantizeWithALargeRemainder(t *testing.T) {
 // its storage: both must be what the general routines give.
 func TestSquareAndFromIntMatchGeneral(t *testing.T) {
 	r := seeded(93)
-	for _, s := range fastOperands(t, kind32, r, 400) {
+	for _, s := range fastOperands(t, kind256, r, 400) {
 		x := MustFromString(s)
-		var want f32
+		var want f256
 		l := x.limbs()
 		fxPow(want[:], l[:], 2)
 		if got := x.Pow(2); got != want.pack() {
 			t.Fatalf("Numeric %s squared: got %s, the general routine gives %s", s, got, want.pack())
 		}
 	}
-	for _, s := range fastOperands(t, kind24, r, 400) {
-		x := Numeric24MustFromString(s)
-		var want f24
+	for _, s := range fastOperands(t, kind192, r, 400) {
+		x := N192MustFromString(s)
+		var want f192
 		l := x.limbs()
 		fxPow(want[:], l[:], 2)
 		if got := x.Pow(2); got != want.pack() {
-			t.Fatalf("Numeric24 %s squared: got %s, the general routine gives %s", s, got, want.pack())
+			t.Fatalf("N192 %s squared: got %s, the general routine gives %s", s, got, want.pack())
 		}
 	}
 
@@ -352,15 +352,15 @@ func TestSquareAndFromIntMatchGeneral(t *testing.T) {
 		ints = append(ints, int64(r.Uint64()>>(r.Uint64()%64)), -int64(r.Uint64()>>(1+r.Uint64()%63)))
 	}
 	for _, v := range ints {
-		var w32 f32
-		fromInt64(w32[:], v)
-		if got := FromInt(v); got != w32.pack() {
-			t.Fatalf("FromInt(%d) = %s (%x), the general routine gives %s (%x)", v, got, got.limbs(), w32.pack(), w32)
+		var w256 f256
+		fromInt64(w256[:], v)
+		if got := FromInt(v); got != w256.pack() {
+			t.Fatalf("FromInt(%d) = %s (%x), the general routine gives %s (%x)", v, got, got.limbs(), w256.pack(), w256)
 		}
-		var w24 f24
-		fromInt64(w24[:], v)
-		if got := Numeric24FromInt(v); got != w24.pack() {
-			t.Fatalf("Numeric24FromInt(%d) = %s (%x), the general routine gives %s (%x)", v, got, got.limbs(), w24.pack(), w24)
+		var w192 f192
+		fromInt64(w192[:], v)
+		if got := N192FromInt(v); got != w192.pack() {
+			t.Fatalf("N192FromInt(%d) = %s (%x), the general routine gives %s (%x)", v, got, got.limbs(), w192.pack(), w192)
 		}
 	}
 }
@@ -436,7 +436,7 @@ func TestStorageHoldsTheLimbs(t *testing.T) {
 	if quick() {
 		count = 300
 	}
-	for _, s := range fastOperands(t, kind32, r, count) {
+	for _, s := range fastOperands(t, kind256, r, count) {
 		x := MustFromString(s)
 		l := x.limbs()
 		if back := l.pack(); back != x || back.limbs() != l {
@@ -449,36 +449,36 @@ func TestStorageHoldsTheLimbs(t *testing.T) {
 			t.Fatalf("Numeric %s: isZero %t, the limbs say %t", s, x.isZero(), want)
 		}
 	}
-	for _, s := range fastOperands(t, kind24, r, count) {
-		x := Numeric24MustFromString(s)
+	for _, s := range fastOperands(t, kind192, r, count) {
+		x := N192MustFromString(s)
 		l := x.limbs()
 		if back := l.pack(); back != x || back.limbs() != l {
-			t.Fatalf("Numeric24 %s: limbs %x pack to %s (%x)", s, l, back, back.limbs())
+			t.Fatalf("N192 %s: limbs %x pack to %s (%x)", s, l, back, back.limbs())
 		}
 		if x.flags() != getFlags(l[:]) || x.isNaN() != (getFlags(l[:])&flagNaN != 0) {
-			t.Fatalf("Numeric24 %s: flags %b, the limbs say %b", s, x.flags(), getFlags(l[:]))
+			t.Fatalf("N192 %s: flags %b, the limbs say %b", s, x.flags(), getFlags(l[:]))
 		}
 		if want := isZeroMag(l[:]) && !x.isNaN(); x.isZero() != want {
-			t.Fatalf("Numeric24 %s: isZero %t, the limbs say %t", s, x.isZero(), want)
+			t.Fatalf("N192 %s: isZero %t, the limbs say %t", s, x.isZero(), want)
 		}
 	}
 	// Every flag, alone and together, on limbs at the ends of their range.
 	for f := range uint32(32) {
-		var l f32
-		var l24 f24
+		var l f256
+		var l192 f192
 		for i := range l {
 			l[i] = maxLimb * (f & 1)
 		}
-		for i := range l24 {
-			l24[i] = maxLimb * (f >> 1 & 1)
+		for i := range l192 {
+			l192[i] = maxLimb * (f >> 1 & 1)
 		}
 		setFlags(l[:], f)
-		setFlags(l24[:], f)
+		setFlags(l192[:], f)
 		if x := l.pack(); x.limbs() != l || x.flags() != f {
 			t.Fatalf("limbs %x with flags %b pack to %x, flags %b", l, f, x.limbs(), x.flags())
 		}
-		if x := l24.pack(); x.limbs() != l24 || x.flags() != f {
-			t.Fatalf("limbs %x with flags %b pack to %x, flags %b", l24, f, x.limbs(), x.flags())
+		if x := l192.pack(); x.limbs() != l192 || x.flags() != f {
+			t.Fatalf("limbs %x with flags %b pack to %x, flags %b", l192, f, x.limbs(), x.flags())
 		}
 	}
 }
@@ -532,7 +532,7 @@ func TestDivShortMatchesGeneral(t *testing.T) {
 			}
 		}
 	}
-	wide := fastOperands(t, kind32, r, count)
+	wide := fastOperands(t, kind256, r, count)
 	for _, xs := range wide {
 		x := MustFromString(xs)
 		for _, ys := range wide {
@@ -541,13 +541,13 @@ func TestDivShortMatchesGeneral(t *testing.T) {
 			compare("Numeric "+xs+" / "+ys, xl[:], yl[:])
 		}
 	}
-	narrow := fastOperands(t, kind24, r, count)
+	narrow := fastOperands(t, kind192, r, count)
 	for _, xs := range narrow {
-		x := Numeric24MustFromString(xs)
+		x := N192MustFromString(xs)
 		for _, ys := range narrow {
-			y := Numeric24MustFromString(ys)
+			y := N192MustFromString(ys)
 			xl, yl := x.limbs(), y.limbs()
-			compare("Numeric24 "+xs+" / "+ys, xl[:], yl[:])
+			compare("N192 "+xs+" / "+ys, xl[:], yl[:])
 		}
 	}
 	if short < 20_000 || long < 20_000 || overflowed < 1_000 || exact < 1_000 {

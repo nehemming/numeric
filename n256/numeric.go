@@ -731,18 +731,18 @@ func FromN192(x n192.Numeric) Numeric { return Numeric{x.Core().Numeric()} }
 // N192 returns n as the narrower type of package n192. If the whole part of n
 // needs more than 18 digits the result is an overflow; otherwise the
 // conversion is exact.
-func (n Numeric) N192() n192.Numeric { return n192.FromCore(n.v.Numeric24()) }
+func (n Numeric) N192() n192.Numeric { return n192.FromCore(n.v.N192()) }
 
 // FromN128 returns x as a Numeric. The conversion of a finite value is always
 // exact and keeps its inexact marks. An overflow becomes NaN: its magnitude is
 // unknown, and may well be within the wider range.
-func FromN128(x n128.Numeric) Numeric { return Numeric{x.Core().Numeric24().Numeric()} }
+func FromN128(x n128.Numeric) Numeric { return Numeric{x.Core().N192().Numeric()} }
 
 // N128 returns n as the narrower type of package n128. If the whole part of n
 // needs more than 18 digits the result is an overflow. Decimal places
 // beyond the 18 the narrower type holds are cut off, and the result is
 // marked inexact if any of them was not zero.
-func (n Numeric) N128() n128.Numeric { return n128.FromCore(dec36.Narrow16(n.v.Numeric24())) }
+func (n Numeric) N128() n128.Numeric { return n128.FromCore(dec36.Narrow128(n.v.N192())) }
 
 // FromI128 returns the integer v as a Numeric. A value with more than 36 digits
 // is too large, and gives an overflow.

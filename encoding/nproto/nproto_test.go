@@ -36,7 +36,7 @@ type kind[T any] struct {
 	text     func(T) string
 	bin      func(T) []byte
 	exact    func(T) bool
-	wire     func(T) proto.Message   // New or New24
+	wire     func(T) proto.Message   // NewN256 or NewN192
 	read     func([]byte) (T, error) // a message with these bytes, read back
 	unwire   func([]byte) (T, error) // unmarshal a whole message, read back
 	decimal  func(T) (*decimal.Decimal, error)
@@ -53,27 +53,27 @@ func mustBin(b []byte, err error) []byte {
 	return b
 }
 
-var kind32 = kind[numeric.Numeric]{
+var kind256 = kind[numeric.Numeric]{
 	name: "Numeric", limbs: 8, whole: 36,
 	parse: numeric.FromString,
 	text:  numeric.Numeric.String,
 	bin:   func(n numeric.Numeric) []byte { return mustBin(n.MarshalBinary()) },
 	exact: numeric.Numeric.IsExact,
-	wire:  func(n numeric.Numeric) proto.Message { return nproto.New(n) },
-	read:  func(b []byte) (numeric.Numeric, error) { return (&nproto.Numeric{Value: b}).AsNumeric() },
+	wire:  func(n numeric.Numeric) proto.Message { return nproto.NewN256(n) },
+	read:  func(b []byte) (numeric.Numeric, error) { return (&nproto.N256{Value: b}).AsN256() },
 	unwire: func(b []byte) (numeric.Numeric, error) {
-		var m nproto.Numeric
+		var m nproto.N256
 		if err := proto.Unmarshal(b, &m); err != nil {
 			return numeric.NaN(), err
 		}
 
-		return m.AsNumeric()
+		return m.AsN256()
 	},
-	decimal: nproto.NewDecimal,
-	fromDec: nproto.FromDecimal,
-	nilRead: func() (numeric.Numeric, error) { return (*nproto.Numeric)(nil).AsNumeric() },
+	decimal: nproto.NewDecimalN256,
+	fromDec: nproto.FromDecimalN256,
+	nilRead: func() (numeric.Numeric, error) { return (*nproto.N256)(nil).AsN256() },
 	setTwice: func(a, b numeric.Numeric) ([]byte, []byte, bool) {
-		var m nproto.Numeric
+		var m nproto.N256
 		m.Set(a)
 		first := bytes.Clone(m.Value)
 		p := &m.Value[0]
@@ -83,27 +83,27 @@ var kind32 = kind[numeric.Numeric]{
 	},
 }
 
-var kind24 = kind[numeric.N192]{
-	name: "Numeric24", limbs: 6, whole: 18,
+var kind192 = kind[numeric.N192]{
+	name: "N192", limbs: 6, whole: 18,
 	parse: numeric.N192FromString,
 	text:  numeric.N192.String,
 	bin:   func(n numeric.N192) []byte { return mustBin(n.MarshalBinary()) },
 	exact: numeric.N192.IsExact,
-	wire:  func(n numeric.N192) proto.Message { return nproto.New24(n) },
-	read:  func(b []byte) (numeric.N192, error) { return (&nproto.Numeric24{Value: b}).AsNumeric24() },
+	wire:  func(n numeric.N192) proto.Message { return nproto.NewN192(n) },
+	read:  func(b []byte) (numeric.N192, error) { return (&nproto.N192{Value: b}).AsN192() },
 	unwire: func(b []byte) (numeric.N192, error) {
-		var m nproto.Numeric24
+		var m nproto.N192
 		if err := proto.Unmarshal(b, &m); err != nil {
 			return numeric.N192NaN(), err
 		}
 
-		return m.AsNumeric24()
+		return m.AsN192()
 	},
-	decimal: nproto.NewDecimal24,
-	fromDec: nproto.FromDecimal24,
-	nilRead: func() (numeric.N192, error) { return (*nproto.Numeric24)(nil).AsNumeric24() },
+	decimal: nproto.NewDecimalN192,
+	fromDec: nproto.FromDecimalN192,
+	nilRead: func() (numeric.N192, error) { return (*nproto.N192)(nil).AsN192() },
 	setTwice: func(a, b numeric.N192) ([]byte, []byte, bool) {
-		var m nproto.Numeric24
+		var m nproto.N192
 		m.Set(a)
 		first := bytes.Clone(m.Value)
 		p := &m.Value[0]
@@ -114,10 +114,10 @@ var kind24 = kind[numeric.N192]{
 }
 
 // both runs a test for each type.
-func both(t *testing.T, f24 func(*testing.T, kind[numeric.N192]), f32 func(*testing.T, kind[numeric.Numeric])) {
+func both(t *testing.T, f192 func(*testing.T, kind[numeric.N192]), f256 func(*testing.T, kind[numeric.Numeric])) {
 	t.Helper()
-	t.Run(kind24.name, func(t *testing.T) { f24(t, kind24) })
-	t.Run(kind32.name, func(t *testing.T) { f32(t, kind32) })
+	t.Run(kind192.name, func(t *testing.T) { f192(t, kind192) })
+	t.Run(kind256.name, func(t *testing.T) { f256(t, kind256) })
 }
 
 func (k kind[T]) must(t *testing.T, s string) T {
@@ -280,15 +280,15 @@ func TestWireFormatPinned(t *testing.T) {
 		msg  proto.Message
 		want string
 	}{
-		{nproto.New(numeric.FromInt(1)), "0a20" + "00000000 00000000 00000000 00000001" + "00000000 00000000 00000000 00000000"},
-		{nproto.New(mustParse(t, "-1234567890.5")), "0a20" + "80000000 00000000 00000001 0dfb38d2" + "1dcd6500 00000000 00000000 00000000"},
-		{nproto.New(numeric.NaN()), "0a20" + "00000000 80000000 00000000 00000000" + "00000000 00000000 00000000 00000000"},
-		{nproto.New(mustFrom(t, "~0.25")), "0a20" + "00000000 00000000 00000000 80000000" + "0ee6b280 00000000 00000000 00000000"},
-		{nproto.New(mustFrom(t, "-<1")), "0a20" + "bb9ac9ff 3b9ac9ff bb9ac9ff 3b9ac9ff" + "3b9ac9ff 3b9ac9ff 3b9ac9ff 3b9ac9ff"},
-		{nproto.New24(numeric.N192FromInt(1)), "0a18" + "00000000 00000001" + "00000000 00000000 00000000 00000000"},
-		{nproto.New(numeric.Numeric{}), "0a20" + strings.Repeat("00", 32)},
-		{&nproto.Numeric{}, ""},
-		{&nproto.Numeric24{}, ""},
+		{nproto.NewN256(numeric.FromInt(1)), "0a20" + "00000000 00000000 00000000 00000001" + "00000000 00000000 00000000 00000000"},
+		{nproto.NewN256(mustParse(t, "-1234567890.5")), "0a20" + "80000000 00000000 00000001 0dfb38d2" + "1dcd6500 00000000 00000000 00000000"},
+		{nproto.NewN256(numeric.NaN()), "0a20" + "00000000 80000000 00000000 00000000" + "00000000 00000000 00000000 00000000"},
+		{nproto.NewN256(mustFrom(t, "~0.25")), "0a20" + "00000000 00000000 00000000 80000000" + "0ee6b280 00000000 00000000 00000000"},
+		{nproto.NewN256(mustFrom(t, "-<1")), "0a20" + "bb9ac9ff 3b9ac9ff bb9ac9ff 3b9ac9ff" + "3b9ac9ff 3b9ac9ff 3b9ac9ff 3b9ac9ff"},
+		{nproto.NewN192(numeric.N192FromInt(1)), "0a18" + "00000000 00000001" + "00000000 00000000 00000000 00000000"},
+		{nproto.NewN256(numeric.Numeric{}), "0a20" + strings.Repeat("00", 32)},
+		{&nproto.N256{}, ""},
+		{&nproto.N192{}, ""},
 	} {
 		got, err := proto.MarshalOptions{Deterministic: true}.Marshal(tc.msg)
 		if err != nil {
@@ -323,7 +323,7 @@ func mustParse(t *testing.T, s string) numeric.Numeric {
 func mustFrom(t *testing.T, s string) numeric.Numeric {
 	t.Helper()
 
-	return kind32.must(t, s)
+	return kind256.must(t, s)
 }
 
 // A message that was never set, and one with nothing in it, is zero.
@@ -388,7 +388,7 @@ func testInvalidBinary[T any](t *testing.T, k kind[T]) {
 	}
 }
 
-// Numeric and Numeric24 have the same shape on the wire, so each reads the
+// Numeric and N192 have the same shape on the wire, so each reads the
 // other's bytes: widening is exact, and narrowing overflows when it must.
 func TestOtherWidth(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
@@ -396,13 +396,13 @@ func TestOtherWidth(t *testing.T) {
 		{"~1.5", "~1.5"}, {"~-" + tiny, "~-" + tiny}, {"NaN", "NaN"}, {"~~1.5", "~~1.5"}, {"~~-0", "~~-0"},
 		{"<1", "NaN"}, {"-<1", "NaN"}, // an overflow of the narrow type may be in range for the wide one
 	} {
-		wire, err := proto.Marshal(nproto.New24(kind24.must(t, tc.in)))
+		wire, err := proto.Marshal(nproto.NewN192(kind192.must(t, tc.in)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := kind32.unwire(wire)
-		if want := kind32.must(t, tc.want); err != nil || !bytes.Equal(kind32.bin(got), kind32.bin(want)) {
-			t.Errorf("Numeric24 %s read as Numeric: %s, %v; want %s", tc.in, got, err, tc.want)
+		got, err := kind256.unwire(wire)
+		if want := kind256.must(t, tc.want); err != nil || !bytes.Equal(kind256.bin(got), kind256.bin(want)) {
+			t.Errorf("N192 %s read as Numeric: %s, %v; want %s", tc.in, got, err, tc.want)
 		}
 	}
 	for _, tc := range []struct{ in, want string }{
@@ -410,24 +410,24 @@ func TestOtherWidth(t *testing.T) {
 		{"~1.5", "~1.5"}, {"NaN", "NaN"}, {"~~1.5", "~~1.5"}, {"~~1" + strings.Repeat("0", 18), "~<1"},
 		{"1" + strings.Repeat("0", 18), "<1"}, {"-" + nines36, "-<1"}, {"<1", "<1"}, {"~-<1", "~-<1"},
 	} {
-		wire, err := proto.Marshal(nproto.New(kind32.must(t, tc.in)))
+		wire, err := proto.Marshal(nproto.NewN256(kind256.must(t, tc.in)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := kind24.unwire(wire)
-		if want := kind24.must(t, tc.want); err != nil || !bytes.Equal(kind24.bin(got), kind24.bin(want)) {
-			t.Errorf("Numeric %s read as Numeric24: %s, %v; want %s", tc.in, got, err, tc.want)
+		got, err := kind192.unwire(wire)
+		if want := kind192.must(t, tc.want); err != nil || !bytes.Equal(kind192.bin(got), kind192.bin(want)) {
+			t.Errorf("Numeric %s read as N192: %s, %v; want %s", tc.in, got, err, tc.want)
 		}
 	}
 	// Bytes of the other width that are not a value are refused as any are.
-	bad24, bad32 := make([]byte, 24), make([]byte, 32)
-	binary.BigEndian.PutUint32(bad24[20:], 1_000_000_000)
-	binary.BigEndian.PutUint32(bad32[28:], 1_000_000_000)
-	if got, err := kind32.read(bad24); !errors.Is(err, numeric.ErrInvalidBinary) || !got.IsNaN() {
+	bad192, bad256 := make([]byte, 24), make([]byte, 32)
+	binary.BigEndian.PutUint32(bad192[20:], 1_000_000_000)
+	binary.BigEndian.PutUint32(bad256[28:], 1_000_000_000)
+	if got, err := kind256.read(bad192); !errors.Is(err, numeric.ErrInvalidBinary) || !got.IsNaN() {
 		t.Errorf("24 bad bytes read as Numeric: %s, %v", got, err)
 	}
-	if got, err := kind24.read(bad32); !errors.Is(err, numeric.ErrInvalidBinary) || !got.IsNaN() {
-		t.Errorf("32 bad bytes read as Numeric24: %s, %v", got, err)
+	if got, err := kind192.read(bad256); !errors.Is(err, numeric.ErrInvalidBinary) || !got.IsNaN() {
+		t.Errorf("32 bad bytes read as N192: %s, %v", got, err)
 	}
 }
 
@@ -438,12 +438,12 @@ func TestSet(t *testing.T) {
 	if raceEnabled || testing.CoverMode() != "" {
 		return
 	}
-	var m nproto.Numeric
-	var m24 nproto.Numeric24
+	var m nproto.N256
+	var m192 nproto.N192
 	a, b := numeric.FromInt(7), numeric.N192FromInt(7)
 	m.Set(a)
-	m24.Set(b)
-	if n := testing.AllocsPerRun(100, func() { m.Set(a); m24.Set(b) }); n != 0 {
+	m192.Set(b)
+	if n := testing.AllocsPerRun(100, func() { m.Set(a); m192.Set(b) }); n != 0 {
 		t.Errorf("Set on a used message allocates %v times", n)
 	}
 }
@@ -477,7 +477,7 @@ func testFromDecimal[T any](t *testing.T, k kind[T]) {
 	} {
 		got, err := k.fromDec(&decimal.Decimal{Value: tc.in})
 		if err != nil || k.text(got) != tc.want || !k.exact(got) {
-			t.Errorf("%s: FromDecimal(%q) = %s, %v; want %s", k.name, tc.in, k.text(got), err, tc.want)
+			t.Errorf("%s: FromDecimalN256(%q) = %s, %v; want %s", k.name, tc.in, k.text(got), err, tc.want)
 		}
 	}
 	nan := k.bin(k.must(t, "NaN"))
@@ -504,12 +504,12 @@ func testFromDecimal[T any](t *testing.T, k kind[T]) {
 	} {
 		got, err := k.fromDec(&decimal.Decimal{Value: tc.in})
 		if !errors.Is(err, tc.want) || !bytes.Equal(k.bin(got), nan) {
-			t.Errorf("%s: FromDecimal(%q) = %s, %v; want NaN and %v", k.name, tc.in, k.text(got), err, tc.want)
+			t.Errorf("%s: FromDecimalN256(%q) = %s, %v; want NaN and %v", k.name, tc.in, k.text(got), err, tc.want)
 		}
 	}
 }
 
-// NewDecimal writes plain text for a plain number and refuses anything else.
+// NewDecimalN256 writes plain text for a plain number and refuses anything else.
 func TestNewDecimal(t *testing.T) {
 	both(t, testNewDecimal[numeric.N192], testNewDecimal[numeric.Numeric])
 }
@@ -521,13 +521,13 @@ func testNewDecimal[T any](t *testing.T, k kind[T]) {
 	} {
 		d, err := k.decimal(k.must(t, tc.in))
 		if err != nil || d.GetValue() != tc.want {
-			t.Errorf("%s: NewDecimal(%s) = %q, %v; want %q", k.name, tc.in, d.GetValue(), err, tc.want)
+			t.Errorf("%s: NewDecimalN256(%s) = %q, %v; want %q", k.name, tc.in, d.GetValue(), err, tc.want)
 		}
 	}
 	for _, in := range []string{"NaN", "~1", "~0", "~-0", "~~1", "~~-0", "<1", "-<1", "~<1"} {
 		d, err := k.decimal(k.must(t, in))
 		if d != nil || !errors.Is(err, numeric.ErrNotExact) || !strings.Contains(err.Error(), k.text(k.must(t, in))) {
-			t.Errorf("%s: NewDecimal(%s) = %v, %v; want nil and an ErrNotExact naming the value", k.name, in, d, err)
+			t.Errorf("%s: NewDecimalN256(%s) = %v, %v; want nil and an ErrNotExact naming the value", k.name, in, d, err)
 		}
 	}
 }
@@ -545,11 +545,11 @@ func testDecimalRoundTrip[T any](t *testing.T, k kind[T]) {
 		n := k.must(t, text)
 		d, err := k.decimal(n)
 		if err != nil {
-			t.Fatalf("%s: NewDecimal(%s): %v", k.name, text, err)
+			t.Fatalf("%s: NewDecimalN256(%s): %v", k.name, text, err)
 		}
 		want, _ := new(big.Rat).SetString(text)
 		if got, ok := new(big.Rat).SetString(d.GetValue()); !ok || got.Cmp(want) != 0 {
-			t.Fatalf("%s: NewDecimal(%s) says %q", k.name, text, d.GetValue())
+			t.Fatalf("%s: NewDecimalN256(%s) says %q", k.name, text, d.GetValue())
 		}
 		wire, err := proto.Marshal(d)
 		if err != nil {
@@ -576,24 +576,24 @@ func testDecimalRoundTrip[T any](t *testing.T, k kind[T]) {
 
 // The binary messages survive protojson, where bytes travel as base64.
 func TestJSON(t *testing.T) {
-	js, err := protojson.Marshal(nproto.New(numeric.FromInt(1)))
+	js, err := protojson.Marshal(nproto.NewN256(numeric.FromInt(1)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := `{"value":"AAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAA="}`; strings.ReplaceAll(string(js), " ", "") != want {
 		t.Errorf("JSON is %s, want %s", js, want)
 	}
-	for _, text := range kind32.special() {
-		n := kind32.must(t, text)
-		js, err := protojson.Marshal(nproto.New(n))
+	for _, text := range kind256.special() {
+		n := kind256.must(t, text)
+		js, err := protojson.Marshal(nproto.NewN256(n))
 		if err != nil {
 			t.Fatal(err)
 		}
-		var back nproto.Numeric
+		var back nproto.N256
 		if err := protojson.Unmarshal(js, &back); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := back.AsNumeric(); err != nil || !bytes.Equal(kind32.bin(got), kind32.bin(n)) {
+		if got, err := back.AsN256(); err != nil || !bytes.Equal(kind256.bin(got), kind256.bin(n)) {
 			t.Errorf("%s came back from JSON as %s, %v", text, got, err)
 		}
 	}
@@ -620,11 +620,11 @@ func TestAsFieldsOfAnotherMessage(t *testing.T) {
 		MessageType: []*descriptorpb.DescriptorProto{{
 			Name: new("Level"),
 			Field: []*descriptorpb.FieldDescriptorProto{
-				field("price", 1, ".numeric.v1.Numeric", false),
-				field("quantity", 2, ".numeric.v1.Numeric24", false),
+				field("price", 1, ".numeric.v1.N256", false),
+				field("quantity", 2, ".numeric.v1.N192", false),
 				field("quote", 3, ".google.type.Decimal", false),
-				field("fills", 4, ".numeric.v1.Numeric", true),
-				field("unset", 5, ".numeric.v1.Numeric", false),
+				field("fills", 4, ".numeric.v1.N256", true),
+				field("unset", 5, ".numeric.v1.N256", false),
 			},
 		}},
 	}, protoregistry.GlobalFiles)
@@ -634,21 +634,21 @@ func TestAsFieldsOfAnotherMessage(t *testing.T) {
 	level := file.Messages().ByName("Level")
 	fd := func(name string) protoreflect.FieldDescriptor { return level.Fields().ByName(protoreflect.Name(name)) }
 
-	price := kind32.must(t, "-"+kind32.max())
-	quantity := kind24.must(t, "~0.25")
-	quote, err := nproto.NewDecimal(mustParse(t, "101.25"))
+	price := kind256.must(t, "-"+kind256.max())
+	quantity := kind192.must(t, "~0.25")
+	quote, err := nproto.NewDecimalN256(mustParse(t, "101.25"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	fills := []string{"1", "NaN", "<1", "0"}
 
 	out := dynamicpb.NewMessage(level)
-	out.Set(fd("price"), protoreflect.ValueOfMessage(nproto.New(price).ProtoReflect()))
-	out.Set(fd("quantity"), protoreflect.ValueOfMessage(nproto.New24(quantity).ProtoReflect()))
+	out.Set(fd("price"), protoreflect.ValueOfMessage(nproto.NewN256(price).ProtoReflect()))
+	out.Set(fd("quantity"), protoreflect.ValueOfMessage(nproto.NewN192(quantity).ProtoReflect()))
 	out.Set(fd("quote"), protoreflect.ValueOfMessage(quote.ProtoReflect()))
 	list := out.Mutable(fd("fills")).List()
 	for _, f := range fills {
-		list.Append(protoreflect.ValueOfMessage(nproto.New(kind32.must(t, f)).ProtoReflect()))
+		list.Append(protoreflect.ValueOfMessage(nproto.NewN256(kind256.must(t, f)).ProtoReflect()))
 	}
 	wire, err := proto.Marshal(out)
 	if err != nil {
@@ -670,27 +670,27 @@ func TestAsFieldsOfAnotherMessage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var gotPrice, gotUnset nproto.Numeric
-	var gotQuantity nproto.Numeric24
+	var gotPrice, gotUnset nproto.N256
+	var gotQuantity nproto.N192
 	var gotQuote decimal.Decimal
 	into(in.Get(fd("price")), &gotPrice)
 	into(in.Get(fd("quantity")), &gotQuantity)
 	into(in.Get(fd("quote")), &gotQuote)
 	into(in.Get(fd("unset")), &gotUnset)
 
-	if got, err := gotPrice.AsNumeric(); err != nil || !bytes.Equal(kind32.bin(got), kind32.bin(price)) {
+	if got, err := gotPrice.AsN256(); err != nil || !bytes.Equal(kind256.bin(got), kind256.bin(price)) {
 		t.Errorf("price came back as %s, %v", got, err)
 	}
-	if got, err := gotQuantity.AsNumeric24(); err != nil || !bytes.Equal(kind24.bin(got), kind24.bin(quantity)) {
+	if got, err := gotQuantity.AsN192(); err != nil || !bytes.Equal(kind192.bin(got), kind192.bin(quantity)) {
 		t.Errorf("quantity came back as %s, %v", got, err)
 	}
-	if got, err := nproto.FromDecimal(&gotQuote); err != nil || got.String() != "101.25" {
+	if got, err := nproto.FromDecimalN256(&gotQuote); err != nil || got.String() != "101.25" {
 		t.Errorf("quote came back as %s, %v", got, err)
 	}
 	if in.Has(fd("unset")) {
 		t.Error("the field that was never set is present")
 	}
-	if got, err := gotUnset.AsNumeric(); err != nil || !got.IsZero() || !got.IsExact() {
+	if got, err := gotUnset.AsN256(); err != nil || !got.IsZero() || !got.IsExact() {
 		t.Errorf("the field that was never set reads as %s, %v", got, err)
 	}
 	gotFills := in.Get(fd("fills")).List()
@@ -698,9 +698,9 @@ func TestAsFieldsOfAnotherMessage(t *testing.T) {
 		t.Fatalf("%d fills came back, want %d", gotFills.Len(), len(fills))
 	}
 	for i, f := range fills {
-		var m nproto.Numeric
+		var m nproto.N256
 		into(gotFills.Get(i), &m)
-		if got, err := m.AsNumeric(); err != nil || !bytes.Equal(kind32.bin(got), kind32.bin(kind32.must(t, f))) {
+		if got, err := m.AsN256(); err != nil || !bytes.Equal(kind256.bin(got), kind256.bin(kind256.must(t, f))) {
 			t.Errorf("fill %d came back as %s, %v; want %s", i, got, err, f)
 		}
 	}

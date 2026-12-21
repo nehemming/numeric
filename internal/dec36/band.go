@@ -1,9 +1,9 @@
 package dec36
 
 // Number is the constraint met by the two numeric types, Numeric and
-// Numeric24. It lets one generic function, such as Band, serve both.
+// N192. It lets one generic function, such as Band, serve both.
 type Number[N any] interface {
-	Numeric | Numeric24
+	Numeric | N192
 	Add(other N) N
 	Sub(other N) N
 	Abs() N

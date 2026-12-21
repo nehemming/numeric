@@ -254,10 +254,10 @@ prefix:
 // narrowerLimit reports whether the magnitude z is the largest value of a
 // type narrower than z, which is what the text of that type's overflow holds.
 func narrowerLimit(z []uint32) bool {
-	if len(z) <= len(f24{}) {
+	if len(z) <= len(f192{}) {
 		return false
 	}
-	d := len(z) - len(f24{})
+	d := len(z) - len(f192{})
 	for i, v := range z {
 		if (i < d && v != 0) || (i >= d && v != maxLimb) {
 			return false

@@ -15,10 +15,10 @@ type (
 	NullNumericVal = sqln256.NullNumericVal
 	NullNumericStr = sqln256.NullNumericStr
 
-	Numeric24Val     = sqln192.NumericVal
-	Numeric24Str     = sqln192.NumericStr
-	NullNumeric24Val = sqln192.NullNumericVal
-	NullNumeric24Str = sqln192.NullNumericStr
+	N192Val     = sqln192.NumericVal
+	N192Str     = sqln192.NumericStr
+	NullN192Val = sqln192.NullNumericVal
+	NullN192Str = sqln192.NullNumericStr
 )
 
 const (

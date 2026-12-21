@@ -1,8 +1,8 @@
-// Command gen writes the Numeric24 sources from their Numeric originals, and
+// Command gen writes the N192 sources from their Numeric originals, and
 // the storage of both types with the short paths of the arithmetic, which
 // are the same code at two widths.
 //
-// Numeric and Numeric24 differ only in the width of their limb array; every
+// Numeric and N192 differ only in the width of their limb array; every
 // method body is otherwise identical. Rather than maintain two copies by
 // hand, or pay for generics on the hot path, the Numeric file is the single
 // source and this command rewrites its identifiers to produce the other.
@@ -77,30 +77,30 @@ func callOrDoc(from, to string) rule {
 // Package-level names gain the type name as a prefix; they are listed before
 // the bare type name so that the type rule cannot touch them afterwards.
 var numericRules = []rule{
-	word("FromString", "Numeric24FromString"),
-	word("FromBytes", "Numeric24FromBytes"),
-	word("MustFromString", "Numeric24MustFromString"),
-	word("FromInt", "Numeric24FromInt"),
-	word("FromFloat64", "Numeric24FromFloat64"),
-	word("ValidateIntRange", "Numeric24ValidateIntRange"),
-	word("ValidateFloatRange", "Numeric24ValidateFloatRange"),
-	word("ParseBytes", "Numeric24ParseBytes"),
-	callOrDoc("Parse", "Numeric24Parse"),
-	callOrDoc("One", "Numeric24One"),
-	callOrDoc("NaN", "Numeric24NaN"),
-	callOrDoc("Sum", "Numeric24Sum"),
-	callOrDoc("Avg", "Numeric24Avg"),
-	word("Zero", "Numeric24Zero"),
-	word("Numeric", "Numeric24"),
-	word("f32", "f24"),
-	word("f32FromInt", "f24FromInt"),
+	word("FromString", "N192FromString"),
+	word("FromBytes", "N192FromBytes"),
+	word("MustFromString", "N192MustFromString"),
+	word("FromInt", "N192FromInt"),
+	word("FromFloat64", "N192FromFloat64"),
+	word("ValidateIntRange", "N192ValidateIntRange"),
+	word("ValidateFloatRange", "N192ValidateFloatRange"),
+	word("ParseBytes", "N192ParseBytes"),
+	callOrDoc("Parse", "N192Parse"),
+	callOrDoc("One", "N192One"),
+	callOrDoc("NaN", "N192NaN"),
+	callOrDoc("Sum", "N192Sum"),
+	callOrDoc("Avg", "N192Avg"),
+	word("Zero", "N192Zero"),
+	word("Numeric", "N192"),
+	word("f256", "f192"),
+	word("f256FromInt", "f192FromInt"),
 }
 
 var targets = []target{
 	{src: "internal/gen/fast.go", dst: "internal/dec36/fast.go", build: fastSource},
 	{src: "internal/gen/store.go", dst: "internal/dec36/store_words.go", build: wordsSource},
 	{src: "internal/gen/store.go", dst: "internal/dec36/store_limbs.go", build: limbsSource},
-	{src: "internal/dec36/numeric.go", dst: "internal/dec36/numeric24.go", rules: numericRules},
+	{src: "internal/dec36/numeric.go", dst: "internal/dec36/n192.go", rules: numericRules},
 	{src: "encoding/nsql/sqln256/sql.go", dst: "encoding/nsql/sqln192/sql.go", rules: []rule{
 		word("n256", "n192"),
 		word("sqln256", "sqln192"),

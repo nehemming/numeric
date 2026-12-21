@@ -135,8 +135,8 @@ func testAllocs[T interface {
 }
 
 func TestZeroAllocations(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testAllocs(t, kind24, Numeric24FromBytes, Numeric24Sum) })
-	t.Run("Numeric", func(t *testing.T) { testAllocs(t, kind32, FromBytes, Sum) })
+	t.Run("N192", func(t *testing.T) { testAllocs(t, kind192, N192FromBytes, N192Sum) })
+	t.Run("Numeric", func(t *testing.T) { testAllocs(t, kind256, FromBytes, Sum) })
 }
 
 // TestSmallStringsDoNotAllocate covers the common small results the runtime
@@ -145,7 +145,7 @@ func TestSmallStringsDoNotAllocate(t *testing.T) {
 	if SkipAllocationTests() {
 		t.Skip("allocation counts are not meaningful under coverage or the race detector")
 	}
-	zero, nan := Numeric24Zero, Numeric24NaN()
+	zero, nan := N192Zero, N192NaN()
 	runAllocs(t, []allocCase{
 		{"zero", 0, func() { allocInt = len(zero.String()) }},
 		{"NaN", 0, func() { allocInt = len(nan.String()) }},

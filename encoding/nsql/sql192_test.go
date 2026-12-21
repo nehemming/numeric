@@ -9,8 +9,8 @@ import (
 	"github.com/nehemming/numeric"
 )
 
-func TestNumeric24Val_ScanAndValue(t *testing.T) {
-	var nv Numeric24Val
+func TestN192Val_ScanAndValue(t *testing.T) {
+	var nv N192Val
 
 	tests := []struct {
 		input   any
@@ -41,7 +41,7 @@ func TestNumeric24Val_ScanAndValue(t *testing.T) {
 	}
 
 	for i, tt := range tests {
-		nv = Numeric24Val{} // reset
+		nv = N192Val{} // reset
 		err := nv.Scan(tt.input)
 		if (tt.wantErr != nil && !errors.Is(err, tt.wantErr)) || (tt.wantErr == nil && err != nil) {
 			t.Errorf("Test %d (%v) : Scan() error = %v, want %v", i, tt.input, err, tt.wantErr)
@@ -67,8 +67,8 @@ func TestNumeric24Val_ScanAndValue(t *testing.T) {
 	}
 }
 
-func TestNumeric24Str_ScanAndValue(t *testing.T) {
-	var ns Numeric24Str
+func TestN192Str_ScanAndValue(t *testing.T) {
+	var ns N192Str
 
 	tests := []struct {
 		input   any
@@ -88,7 +88,7 @@ func TestNumeric24Str_ScanAndValue(t *testing.T) {
 	}
 
 	for i, tt := range tests {
-		ns = Numeric24Str{}
+		ns = N192Str{}
 		err := ns.Scan(tt.input)
 		if (tt.wantErr != nil && !errors.Is(err, tt.wantErr)) || (tt.wantErr == nil && err != nil) {
 			t.Errorf("Test %d: Scan() error = %v, want %v", i, err, tt.wantErr)
@@ -116,8 +116,8 @@ func TestNumeric24Str_ScanAndValue(t *testing.T) {
 	}
 }
 
-func TestNullNumeric24Val_ScanAndValue(t *testing.T) {
-	var nv NullNumeric24Val
+func TestNullN192Val_ScanAndValue(t *testing.T) {
+	var nv NullN192Val
 
 	tests := []struct {
 		input         any
@@ -144,7 +144,7 @@ func TestNullNumeric24Val_ScanAndValue(t *testing.T) {
 	}
 
 	for i, tt := range tests {
-		nv = NullNumeric24Val{}
+		nv = NullN192Val{}
 		err := nv.Scan(tt.input)
 		if tt.expectedError != nil && !errors.Is(err, tt.expectedError) {
 			t.Errorf("Test %d: Scan() error = %v, want %v", i, err, tt.expectedError)
@@ -176,8 +176,8 @@ func TestNullNumeric24Val_ScanAndValue(t *testing.T) {
 	}
 }
 
-func TestNullNumeric24Str_ScanAndValue(t *testing.T) {
-	var ns NullNumeric24Str
+func TestNullN192Str_ScanAndValue(t *testing.T) {
+	var ns NullN192Str
 
 	tests := []struct {
 		input         any
@@ -198,7 +198,7 @@ func TestNullNumeric24Str_ScanAndValue(t *testing.T) {
 	}
 
 	for i, tt := range tests {
-		ns = NullNumeric24Str{}
+		ns = NullN192Str{}
 		err := ns.Scan(tt.input)
 		if tt.expectedError != nil && !errors.Is(err, tt.expectedError) {
 			t.Errorf("Test %d: Scan() error = %v, want %v", i, err, tt.expectedError)
@@ -230,28 +230,28 @@ func TestNullNumeric24Str_ScanAndValue(t *testing.T) {
 	}
 }
 
-func TestNullNumeric24Val_Format(t *testing.T) {
+func TestNullN192Val_Format(t *testing.T) {
 	tests := []struct {
 		name   string
-		n      NullNumeric24Val
+		n      NullN192Val
 		format string
 		want   string
 	}{
 		{
 			name:   "invalid value with %v",
-			n:      NullNumeric24Val{Valid: false},
+			n:      NullN192Val{Valid: false},
 			format: "%v",
 			want:   "null",
 		},
 		{
 			name:   "valid value with %v",
-			n:      NullNumeric24Val{Numeric: numeric.N192FromInt(42), Valid: true},
+			n:      NullN192Val{Numeric: numeric.N192FromInt(42), Valid: true},
 			format: "%v",
 			want:   "42",
 		},
 		{
 			name:   "valid value with %f",
-			n:      NullNumeric24Val{Numeric: numeric.N192FromFloat64(3.14159), Valid: true},
+			n:      NullN192Val{Numeric: numeric.N192FromFloat64(3.14159), Valid: true},
 			format: "%.2f",
 			want:   "3.14",
 		},
@@ -265,34 +265,34 @@ func TestNullNumeric24Val_Format(t *testing.T) {
 	}
 }
 
-func TestNullNumeric24Str_Format(t *testing.T) {
+func TestNullN192Str_Format(t *testing.T) {
 	tests := []struct {
 		name   string
-		n      NullNumeric24Str
+		n      NullN192Str
 		format string
 		want   string
 	}{
 		{
 			name:   "invalid value with %v",
-			n:      NullNumeric24Str{Valid: false},
+			n:      NullN192Str{Valid: false},
 			format: "%v",
 			want:   "null",
 		},
 		{
 			name:   "valid value with %v",
-			n:      NullNumeric24Str{Numeric: numeric.N192FromInt(99), Valid: true},
+			n:      NullN192Str{Numeric: numeric.N192FromInt(99), Valid: true},
 			format: "%v",
 			want:   "99",
 		},
 		{
 			name:   "valid value with %e",
-			n:      NullNumeric24Str{Numeric: numeric.N192FromFloat64(1.23e4), Valid: true},
+			n:      NullN192Str{Numeric: numeric.N192FromFloat64(1.23e4), Valid: true},
 			format: "%e",
 			want:   "1.230000e+04",
 		},
 		{
 			name:   "valid value with %e",
-			n:      NullNumeric24Str{Numeric: numeric.N192FromFloat64(1.23e4), Valid: true},
+			n:      NullN192Str{Numeric: numeric.N192FromFloat64(1.23e4), Valid: true},
 			format: "%-.1e",
 			want:   "1.2e+04",
 		},
@@ -306,25 +306,25 @@ func TestNullNumeric24Str_Format(t *testing.T) {
 	}
 }
 
-func TestNullNumeric24Val_JSONRoundTrip(t *testing.T) {
+func TestNullN192Val_JSONRoundTrip(t *testing.T) {
 	tests := []struct {
 		name     string
-		value    NullNumeric24Val
+		value    NullN192Val
 		wantJSON string
 	}{
 		{
 			name:     "valid int",
-			value:    NullNumeric24Val{Numeric: numeric.N192FromInt(42), Valid: true},
+			value:    NullN192Val{Numeric: numeric.N192FromInt(42), Valid: true},
 			wantJSON: "\"42\"",
 		},
 		{
 			name:     "valid float",
-			value:    NullNumeric24Val{Numeric: numeric.N192FromFloat64(3.14), Valid: true},
+			value:    NullN192Val{Numeric: numeric.N192FromFloat64(3.14), Valid: true},
 			wantJSON: "\"3.14\"",
 		},
 		{
 			name:     "null value",
-			value:    NullNumeric24Val{Numeric: numeric.N192NaN(), Valid: false},
+			value:    NullN192Val{Numeric: numeric.N192NaN(), Valid: false},
 			wantJSON: "null",
 		},
 	}
@@ -342,7 +342,7 @@ func TestNullNumeric24Val_JSONRoundTrip(t *testing.T) {
 		}
 
 		// Unmarshal back
-		var result NullNumeric24Val
+		var result NullN192Val
 		if err := json.Unmarshal(data, &result); err != nil {
 			t.Errorf("%s: Unmarshal failed: %v", tt.name, err)
 			continue
@@ -358,25 +358,25 @@ func TestNullNumeric24Val_JSONRoundTrip(t *testing.T) {
 	}
 }
 
-func TestNullNumeric24Str_JSONRoundTrip(t *testing.T) {
+func TestNullN192Str_JSONRoundTrip(t *testing.T) {
 	tests := []struct {
 		name     string
-		value    NullNumeric24Str
+		value    NullN192Str
 		wantJSON string
 	}{
 		{
 			name:     "valid int",
-			value:    NullNumeric24Str{Numeric: numeric.N192FromInt(99), Valid: true},
+			value:    NullN192Str{Numeric: numeric.N192FromInt(99), Valid: true},
 			wantJSON: "\"99\"",
 		},
 		{
 			name:     "valid float",
-			value:    NullNumeric24Str{Numeric: numeric.N192FromFloat64(2.718), Valid: true},
+			value:    NullN192Str{Numeric: numeric.N192FromFloat64(2.718), Valid: true},
 			wantJSON: "\"2.718\"",
 		},
 		{
 			name:     "null value",
-			value:    NullNumeric24Str{Numeric: numeric.N192NaN(), Valid: false},
+			value:    NullN192Str{Numeric: numeric.N192NaN(), Valid: false},
 			wantJSON: "null",
 		},
 	}
@@ -394,7 +394,7 @@ func TestNullNumeric24Str_JSONRoundTrip(t *testing.T) {
 		}
 
 		// Unmarshal back
-		var result NullNumeric24Str
+		var result NullN192Str
 		if err := json.Unmarshal(data, &result); err != nil {
 			t.Errorf("%s: Unmarshal failed: %v", tt.name, err)
 			continue

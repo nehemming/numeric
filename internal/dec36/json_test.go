@@ -64,8 +64,8 @@ func jsonCases[T jsonValue[T]](t *testing.T, k kind[T], count int) []T {
 }
 
 func TestJSONStreamingMarshal(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testJSONStreamingMarshal(t, kind24) })
-	t.Run("Numeric", func(t *testing.T) { testJSONStreamingMarshal(t, kind32) })
+	t.Run("N192", func(t *testing.T) { testJSONStreamingMarshal(t, kind192) })
+	t.Run("Numeric", func(t *testing.T) { testJSONStreamingMarshal(t, kind256) })
 }
 
 func testJSONStreamingMarshal[T jsonValue[T]](t *testing.T, k kind[T]) {
@@ -106,8 +106,8 @@ func testJSONStreamingMarshal[T jsonValue[T]](t *testing.T, k kind[T]) {
 }
 
 func TestJSONStreamingUnmarshal(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testJSONStreamingUnmarshal[Numeric24](t, kind24) })
-	t.Run("Numeric", func(t *testing.T) { testJSONStreamingUnmarshal[Numeric](t, kind32) })
+	t.Run("N192", func(t *testing.T) { testJSONStreamingUnmarshal[N192](t, kind192) })
+	t.Run("Numeric", func(t *testing.T) { testJSONStreamingUnmarshal[Numeric](t, kind256) })
 }
 
 func testJSONStreamingUnmarshal[T jsonValue[T], P jsonPointer[T]](t *testing.T, k kind[T]) {
@@ -183,13 +183,13 @@ func TestJSONStreamingNull(t *testing.T) {
 	type doc struct {
 		I int
 		N Numeric
-		S Numeric24
+		S N192
 		P *Numeric
 		L []Numeric
 	}
 	seven := FromInt(7)
 	fresh := func() doc {
-		return doc{7, seven, Numeric24FromInt(7), &seven, []Numeric{seven}}
+		return doc{7, seven, N192FromInt(7), &seven, []Numeric{seven}}
 	}
 	in := []byte(`{"I":null,"N":null,"S":null,"P":null,"L":[null]}`)
 
@@ -197,7 +197,7 @@ func TestJSONStreamingNull(t *testing.T) {
 	if err := json.Unmarshal(in, &old); err != nil {
 		t.Fatal(err)
 	}
-	if old.I != 7 || old.N != seven || old.S != Numeric24FromInt(7) || old.P != nil || len(old.L) != 1 || old.L[0] != seven {
+	if old.I != 7 || old.N != seven || old.S != N192FromInt(7) || old.P != nil || len(old.L) != 1 || old.L[0] != seven {
 		t.Fatalf("encoding/json reading nulls: %+v, want the int and the numbers left at 7", old)
 	}
 
@@ -207,7 +207,7 @@ func TestJSONStreamingNull(t *testing.T) {
 	}
 	// The newer package does not merge into the elements of a slice: it
 	// clears each before reading into it, so that one is zero.
-	if v2.I != 0 || v2.N != seven || v2.S != Numeric24FromInt(7) || v2.P != nil || len(v2.L) != 1 || v2.L[0] != Zero {
+	if v2.I != 0 || v2.N != seven || v2.S != N192FromInt(7) || v2.P != nil || len(v2.L) != 1 || v2.L[0] != Zero {
 		t.Fatalf("encoding/json/v2 reading nulls: %+v, want the int zero and the fields left at 7", v2)
 	}
 
@@ -220,24 +220,24 @@ func TestJSONStreamingNull(t *testing.T) {
 
 func TestJSONStreamingDocuments(t *testing.T) {
 	type inner struct {
-		Price Numeric   `json:"price"`
-		Qty   Numeric24 `json:"qty"`
+		Price Numeric `json:"price"`
+		Qty   N192    `json:"qty"`
 	}
 	type doc struct {
-		Levels []inner              `json:"levels"`
-		Named  map[string]Numeric   `json:"named"`
-		Keyed  map[Numeric24]string `json:"keyed"`
-		Maybe  *Numeric             `json:"maybe"`
-		Fixed  [2]Numeric24         `json:"fixed"`
+		Levels []inner            `json:"levels"`
+		Named  map[string]Numeric `json:"named"`
+		Keyed  map[N192]string    `json:"keyed"`
+		Maybe  *Numeric           `json:"maybe"`
+		Fixed  [2]N192            `json:"fixed"`
 	}
 	third := FromInt(1).Div(FromInt(3))
 	big := MustFromString(strings.Repeat("9", 36))
 	want := doc{
-		Levels: []inner{{MustFromString("101.25"), Numeric24FromInt(3)}, {NaN(), MustFromString("-0.5").Numeric24()}},
+		Levels: []inner{{MustFromString("101.25"), N192FromInt(3)}, {NaN(), MustFromString("-0.5").N192()}},
 		Named:  map[string]Numeric{"third": third, "over": big.Mul(big)},
-		Keyed:  map[Numeric24]string{Numeric24FromInt(2): "two"},
+		Keyed:  map[N192]string{N192FromInt(2): "two"},
 		Maybe:  &third,
-		Fixed:  [2]Numeric24{Numeric24FromInt(1), Numeric24FromInt(-1)},
+		Fixed:  [2]N192{N192FromInt(1), N192FromInt(-1)},
 	}
 	check := func(name string, got doc, err error) {
 		t.Helper()
@@ -247,7 +247,7 @@ func TestJSONStreamingDocuments(t *testing.T) {
 		if len(got.Levels) != 2 || got.Levels[0] != want.Levels[0] || !got.Levels[1].Price.IsNaN() || got.Levels[1].Qty != want.Levels[1].Qty {
 			t.Fatalf("%s: levels %v", name, got.Levels)
 		}
-		if got.Named["third"] != third || !got.Named["over"].HasOverflow() || got.Keyed[Numeric24FromInt(2)] != "two" {
+		if got.Named["third"] != third || !got.Named["over"].HasOverflow() || got.Keyed[N192FromInt(2)] != "two" {
 			t.Fatalf("%s: maps %v %v", name, got.Named, got.Keyed)
 		}
 		if got.Maybe == nil || *got.Maybe != third || got.Fixed != want.Fixed {
@@ -294,18 +294,18 @@ func TestJSONStreamingAllocations(t *testing.T) {
 		t.Skip("allocation counts mean nothing under coverage or the race detector")
 	}
 	wide := MustFromString("-123456789012345678901234567890123456.123456789012345678901234567890123456")
-	narrow, _ := Numeric24FromString("~-123456789012345678.123456789012345678901234567890123456")
+	narrow, _ := N192FromString("~-123456789012345678.123456789012345678901234567890123456")
 	type level struct {
-		Price Numeric   `json:"price"`
-		Qty   Numeric24 `json:"qty"`
+		Price Numeric `json:"price"`
+		Qty   N192    `json:"qty"`
 	}
 	rec := level{wide, narrow}
 
 	enc := jsontext.NewEncoder(io.Discard)
 	var err error
 	for name, run := range map[string]func(){
-		"Numeric.MarshalJSONTo":   func() { err = wide.MarshalJSONTo(enc) },
-		"Numeric24.MarshalJSONTo": func() { err = narrow.MarshalJSONTo(enc) },
+		"Numeric.MarshalJSONTo": func() { err = wide.MarshalJSONTo(enc) },
+		"N192.MarshalJSONTo":    func() { err = narrow.MarshalJSONTo(enc) },
 		"MarshalEncode of a struct with both": func() {
 			err = jsonv2.MarshalEncode(enc, &rec)
 		},
@@ -355,12 +355,12 @@ func FuzzJSON(f *testing.F) {
 			t.Fatalf("%q: encoding/json/v2 gives %s, %v; UnmarshalJSON gives %s, %v", data, got, err, direct, directErr)
 		}
 
-		sentinel24 := Numeric24FromInt(7)
-		direct24, got24 := sentinel24, sentinel24
-		directErr = direct24.UnmarshalJSON(trimmed)
-		err = jsonv2.Unmarshal(data, &got24)
-		if (err == nil) != (directErr == nil) || got24 != direct24 {
-			t.Fatalf("%q: encoding/json/v2 gives Numeric24 %s, %v; UnmarshalJSON gives %s, %v", data, got24, err, direct24, directErr)
+		sentinel192 := N192FromInt(7)
+		direct192, got192 := sentinel192, sentinel192
+		directErr = direct192.UnmarshalJSON(trimmed)
+		err = jsonv2.Unmarshal(data, &got192)
+		if (err == nil) != (directErr == nil) || got192 != direct192 {
+			t.Fatalf("%q: encoding/json/v2 gives N192 %s, %v; UnmarshalJSON gives %s, %v", data, got192, err, direct192, directErr)
 		}
 		if directErr != nil {
 			return

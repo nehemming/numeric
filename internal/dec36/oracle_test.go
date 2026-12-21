@@ -66,8 +66,8 @@ type kind[T num[T]] struct {
 }
 
 var (
-	kind24 = kind[Numeric24]{"Numeric24", 18, Numeric24FromString, Numeric24FromInt, Numeric24FromFloat64, Numeric24Sum, Numeric24Avg, Numeric24Parse, Numeric24ParseBytes}
-	kind32 = kind[Numeric]{"Numeric", 36, FromString, FromInt, FromFloat64, Sum, Avg, Parse, ParseBytes}
+	kind192 = kind[N192]{"N192", 18, N192FromString, N192FromInt, N192FromFloat64, N192Sum, N192Avg, N192Parse, N192ParseBytes}
+	kind256 = kind[Numeric]{"Numeric", 36, FromString, FromInt, FromFloat64, Sum, Avg, Parse, ParseBytes}
 )
 
 func (k kind[T]) must(t testing.TB, s string) T {
@@ -270,8 +270,8 @@ func TestArithmeticAgainstBig(t *testing.T) {
 	if quick() {
 		n = 20_000
 	}
-	t.Run("Numeric24", func(t *testing.T) { testArithmetic(t, kind24, n) })
-	t.Run("Numeric", func(t *testing.T) { testArithmetic(t, kind32, n) })
+	t.Run("N192", func(t *testing.T) { testArithmetic(t, kind192, n) })
+	t.Run("Numeric", func(t *testing.T) { testArithmetic(t, kind256, n) })
 }
 
 var allModes = []RoundMode{RoundTowards, RoundAway, RoundHalfDown, RoundHalfUp, RoundHalfEven, RoundCeiling, RoundFloor}
@@ -367,8 +367,8 @@ func TestRoundingAgainstBig(t *testing.T) {
 	if quick() {
 		n = 20_000
 	}
-	t.Run("Numeric24", func(t *testing.T) { testRounding(t, kind24, n) })
-	t.Run("Numeric", func(t *testing.T) { testRounding(t, kind32, n) })
+	t.Run("N192", func(t *testing.T) { testRounding(t, kind192, n) })
+	t.Run("Numeric", func(t *testing.T) { testRounding(t, kind256, n) })
 }
 
 // TestTextRoundTrip checks that every value prints as the canonical text of
@@ -390,8 +390,8 @@ func testTextRoundTrip[T num[T]](t *testing.T, k kind[T], iterations int) {
 }
 
 func TestTextRoundTrip(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testTextRoundTrip(t, kind24, soak(100_000)) })
-	t.Run("Numeric", func(t *testing.T) { testTextRoundTrip(t, kind32, soak(100_000)) })
+	t.Run("N192", func(t *testing.T) { testTextRoundTrip(t, kind192, soak(100_000)) })
+	t.Run("Numeric", func(t *testing.T) { testTextRoundTrip(t, kind256, soak(100_000)) })
 }
 
 // testRoundTruncated rounds values that are known to be truncations of a
@@ -491,8 +491,8 @@ func TestRoundTruncatedAgainstBig(t *testing.T) {
 	if quick() {
 		n = 20_000
 	}
-	t.Run("Numeric24", func(t *testing.T) { testRoundTruncated(t, kind24, n) })
-	t.Run("Numeric", func(t *testing.T) { testRoundTruncated(t, kind32, n) })
+	t.Run("N192", func(t *testing.T) { testRoundTruncated(t, kind192, n) })
+	t.Run("Numeric", func(t *testing.T) { testRoundTruncated(t, kind256, n) })
 }
 
 // An interval of possible true values. A nil bound is infinite. It is the
@@ -505,7 +505,7 @@ func point(v *big.Rat) interval { return interval{v, v} }
 func (a interval) isPoint() bool { return a.lo != nil && a.hi != nil && a.lo.Cmp(a.hi) == 0 }
 
 // mulBound multiplies two bounds, either of which may be infinite with the
-// given sign. Numeric24Zero times infinity is zero, as it must be for the bound of a
+// given sign. N192Zero times infinity is zero, as it must be for the bound of a
 // product of intervals.
 func mulBound(a *big.Rat, aInf int, b *big.Rat, bInf int) (*big.Rat, int) {
 	sign := func(v *big.Rat, inf int) int {
@@ -641,7 +641,7 @@ func testSpecialModel[T num[T]](t *testing.T, k kind[T]) {
 				return interval{}, false, true
 			}
 			inv, open := b.recip()
-			// Numeric24Zero times a set that only approaches zero is still zero.
+			// N192Zero times a set that only approaches zero is still zero.
 			if a.isPoint() && a.lo.Sign() == 0 {
 				open = false
 			}
@@ -734,7 +734,7 @@ func testOverflowRounding[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestOverflowRoundingModel(t *testing.T) {
-	run(t, testOverflowRounding[Numeric24], testOverflowRounding[Numeric])
+	run(t, testOverflowRounding[N192], testOverflowRounding[Numeric])
 }
 
 // testSpecialSums applies the same model to Sum, Avg and Pow: the answer for
@@ -848,7 +848,7 @@ func testSpecialSums[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestSpecialSumModel(t *testing.T) {
-	run(t, testSpecialSums[Numeric24], testSpecialSums[Numeric])
+	run(t, testSpecialSums[N192], testSpecialSums[Numeric])
 }
 
 func bound(v *big.Rat) string {
@@ -859,7 +859,7 @@ func bound(v *big.Rat) string {
 }
 
 func TestSpecialValueModel(t *testing.T) {
-	run(t, testSpecialModel[Numeric24], testSpecialModel[Numeric])
+	run(t, testSpecialModel[N192], testSpecialModel[Numeric])
 }
 
 // testInexactRounding checks Round and Quantize of an inexact value against
@@ -973,5 +973,5 @@ func testInexactRounding[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestInexactRoundingModel(t *testing.T) {
-	run(t, testInexactRounding[Numeric24], testInexactRounding[Numeric])
+	run(t, testInexactRounding[N192], testInexactRounding[Numeric])
 }

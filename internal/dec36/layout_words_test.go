@@ -15,15 +15,15 @@ func TestMemoryLayout(t *testing.T) {
 	if s := unsafe.Sizeof(Numeric{}); s != 32 {
 		t.Fatalf("Numeric is %d bytes", s)
 	}
-	if s := unsafe.Sizeof(Numeric24{}); s != 24 {
-		t.Fatalf("Numeric24 is %d bytes", s)
+	if s := unsafe.Sizeof(N192{}); s != 24 {
+		t.Fatalf("N192 is %d bytes", s)
 	}
 	words := func(s string) [4]uint64 {
 		n := MustFromString(s)
 		return *(*[4]uint64)(unsafe.Pointer(&n))
 	}
-	words24 := func(s string) [3]uint64 {
-		n := Numeric24MustFromString(s)
+	words192 := func(s string) [3]uint64 {
+		n := N192MustFromString(s)
 		return *(*[3]uint64)(unsafe.Pointer(&n))
 	}
 	for text, want := range map[string][4]uint64{
@@ -50,8 +50,8 @@ func TestMemoryLayout(t *testing.T) {
 		"~~0.5": {0, next | 500000000000000000, top},
 		"<1":    {999999999999999999, top | 999999999999999999, 999999999999999999},
 	} {
-		if got := words24(text); got != want {
-			t.Errorf("Numeric24 %s is %#x, want %#x", text, got, want)
+		if got := words192(text); got != want {
+			t.Errorf("N192 %s is %#x, want %#x", text, got, want)
 		}
 	}
 }

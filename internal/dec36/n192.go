@@ -7,10 +7,10 @@ import (
 	"fmt"
 )
 
-// Numeric24Zero is the value zero. It is the same as the zero value of the type.
-var Numeric24Zero = Numeric24{}
+// N192Zero is the value zero. It is the same as the zero value of the type.
+var N192Zero = N192{}
 
-// Numeric24FromString parses s, which may be any text String writes. See the package
+// N192FromString parses s, which may be any text String writes. See the package
 // documentation for the accepted syntax. Invalid input gives NaN and an error
 // wrapping ErrParseFormatNumeric.
 //
@@ -25,106 +25,106 @@ var Numeric24Zero = Numeric24{}
 // or the decimal places of the type give an overflow or an inexact value.
 // Check IsExact, or use Parse, which makes all of those errors, for text
 // from outside the program.
-func Numeric24FromString(s string) (Numeric24, error) {
-	var z f24
+func N192FromString(s string) (N192, error) {
+	var z f192
 	err := parseString(z[:], s)
 	return z.pack(), err
 }
 
-// Numeric24FromBytes is Numeric24FromString for a byte slice. It does not retain b.
-func Numeric24FromBytes(b []byte) (Numeric24, error) {
-	var z f24
+// N192FromBytes is N192FromString for a byte slice. It does not retain b.
+func N192FromBytes(b []byte) (N192, error) {
+	var z f192
 	err := parseBytes(z[:], b)
 	return z.pack(), err
 }
 
-// Numeric24Parse reads a plain number, and is the function to use on text that is not
-// trusted. It accepts the same syntax as Numeric24FromString but only a value the type
+// N192Parse reads a plain number, and is the function to use on text that is not
+// trusted. It accepts the same syntax as N192FromString but only a value the type
 // holds exactly, so a nil error means an ordinary, exact number.
 //
-// Everything Numeric24FromString would report through a mark is an error here, wrapping
+// Everything N192FromString would report through a mark is an error here, wrapping
 // ErrNotExact: empty text and "NaN", text marked with '~' or '<', a value out
 // of range, and one with more decimal places than the type has. As for
-// Numeric24FromString, the result is NaN whenever there is an error.
-func Numeric24Parse(s string) (Numeric24, error) {
-	var z f24
+// N192FromString, the result is NaN whenever there is an error.
+func N192Parse(s string) (N192, error) {
+	var z f192
 	err := parseStringStrict(z[:], s)
 	return z.pack(), err
 }
 
-// Numeric24ParseBytes is the strict parser for a byte slice. It does not retain b.
-func Numeric24ParseBytes(b []byte) (Numeric24, error) {
-	var z f24
+// N192ParseBytes is the strict parser for a byte slice. It does not retain b.
+func N192ParseBytes(b []byte) (N192, error) {
+	var z f192
 	err := parseBytesStrict(z[:], b)
 	return z.pack(), err
 }
 
-// Numeric24MustFromString is Numeric24FromString for text known to be valid, such as a constant
+// N192MustFromString is N192FromString for text known to be valid, such as a constant
 // in source code. It panics if s cannot be parsed.
-func Numeric24MustFromString(s string) Numeric24 {
-	n, err := Numeric24FromString(s)
+func N192MustFromString(s string) N192 {
+	n, err := N192FromString(s)
 	if err != nil {
 		panic(err)
 	}
 	return n
 }
 
-// Numeric24FromInt returns i as a Numeric24. If i is outside the range of the type the
+// N192FromInt returns i as a N192. If i is outside the range of the type the
 // result is an overflow.
-func Numeric24FromInt(i int64) Numeric24 {
-	return f24FromInt(i)
+func N192FromInt(i int64) N192 {
+	return f192FromInt(i)
 }
 
-// Numeric24FromFloat64 returns the shortest decimal that round-trips to f, which is
-// the number a person would write for that float: Numeric24FromFloat64(0.1) is 0.1.
+// N192FromFloat64 returns the shortest decimal that round-trips to f, which is
+// the number a person would write for that float: N192FromFloat64(0.1) is 0.1.
 // A NaN float gives NaN, and the infinities and any float beyond the range
 // give an overflow. A float with digits past the last decimal place is
 // truncated there and marked so.
 //
-// A float64 carries at most 17 significant digits, so prefer Numeric24FromString or
-// Numeric24FromInt whenever the exact decimal value is known.
-func Numeric24FromFloat64(f float64) Numeric24 {
-	var z f24
+// A float64 carries at most 17 significant digits, so prefer N192FromString or
+// N192FromInt whenever the exact decimal value is known.
+func N192FromFloat64(f float64) N192 {
+	var z f192
 	fromFloat64(z[:], f)
 	return z.pack()
 }
 
-// Numeric24One returns 1, or -1 if isNeg is true.
-func Numeric24One(isNeg bool) Numeric24 {
+// N192One returns 1, or -1 if isNeg is true.
+func N192One(isNeg bool) N192 {
 	if isNeg {
-		return Numeric24FromInt(-1)
+		return N192FromInt(-1)
 	}
-	return Numeric24FromInt(1)
+	return N192FromInt(1)
 }
 
-// Numeric24NaN returns a Numeric24 that is not a number.
-func Numeric24NaN() Numeric24 {
-	var z f24
+// N192NaN returns a N192 that is not a number.
+func N192NaN() N192 {
+	var z f192
 	setNaN(z[:])
 	return z.pack()
 }
 
-// Numeric24Sum returns the sum of vals, or zero if there are none.
+// N192Sum returns the sum of vals, or zero if there are none.
 //
 // The total is accumulated exactly before it is brought back into range, so
-// the result does not depend on the order of vals: Numeric24Sum(max, 1, -1) is max,
+// the result does not depend on the order of vals: N192Sum(max, 1, -1) is max,
 // where max.Add(1).Sub(1) is NaN, the overflow in the middle having lost
 // track of the value.
-func Numeric24Sum(vals ...Numeric24) Numeric24 {
+func N192Sum(vals ...N192) N192 {
 	// Adding exact values in turn is itself exact, and so already the right
 	// answer, until a running total leaves the range or a marked value turns
 	// up. Then the whole sum is taken again the long way.
-	var z Numeric24
+	var z N192
 	for i := range vals {
 		z = z.add(vals[i])
 		if z.flags()&(flagNaN|flagOver|flagInexact) != 0 {
 			var acc wideSum
-			var v f24
+			var v f192
 			for j := range vals {
 				vals[j].unpack(&v)
 				acc.add(v[:])
 			}
-			var sum f24
+			var sum f192
 			acc.sum(sum[:])
 			return sum.pack()
 		}
@@ -132,25 +132,25 @@ func Numeric24Sum(vals ...Numeric24) Numeric24 {
 	return z
 }
 
-// Numeric24Avg returns the arithmetic mean of vals, truncated toward zero at the last
+// N192Avg returns the arithmetic mean of vals, truncated toward zero at the last
 // decimal place and marked inexact if digits were dropped. With no values it
 // returns NaN.
 //
 // The total is accumulated exactly, so the mean of values near the top of the
 // range is correct even though their sum is out of range.
-func Numeric24Avg(vals ...Numeric24) Numeric24 {
+func N192Avg(vals ...N192) N192 {
 	// Exact values whose running total stays exact and in range have that
 	// total as their sum, and it is all that need be divided. Anything else
 	// is added up again in full. The running total is only worth keeping
 	// where it saves unpacking every value.
-	var total Numeric24
+	var total N192
 	plain := packed
 	for i := 0; plain && i < len(vals); i++ {
 		total = total.add(vals[i])
 		plain = total.flags()&(flagNaN|flagOver|flagInexact) == 0
 	}
 	var acc wideSum
-	var v f24
+	var v f192
 	if plain {
 		total.unpack(&v)
 		acc.add(v[:])
@@ -160,24 +160,24 @@ func Numeric24Avg(vals ...Numeric24) Numeric24 {
 			acc.add(v[:])
 		}
 	}
-	var z f24
+	var z f192
 	acc.avg(z[:], len(vals))
 	return z.pack()
 }
 
-// Numeric24ValidateIntRange returns an error wrapping ErrIntegerOutOfRange if i cannot
-// be held by a Numeric24.
-func Numeric24ValidateIntRange(i int64) error {
-	if n := Numeric24FromInt(i); n.HasOverflow() {
+// N192ValidateIntRange returns an error wrapping ErrIntegerOutOfRange if i cannot
+// be held by a N192.
+func N192ValidateIntRange(i int64) error {
+	if n := N192FromInt(i); n.HasOverflow() {
 		return fmt.Errorf("%w: %d", ErrIntegerOutOfRange, i)
 	}
 	return nil
 }
 
-// Numeric24ValidateFloatRange returns an error wrapping ErrFloatOutOfRange if f is NaN,
-// infinite, or too large to be held by a Numeric24.
-func Numeric24ValidateFloatRange(f float64) error {
-	if n := Numeric24FromFloat64(f); n.IsNaN() || n.HasOverflow() {
+// N192ValidateFloatRange returns an error wrapping ErrFloatOutOfRange if f is NaN,
+// infinite, or too large to be held by a N192.
+func N192ValidateFloatRange(f float64) error {
+	if n := N192FromFloat64(f); n.IsNaN() || n.HasOverflow() {
 		return fmt.Errorf("%w: %g", ErrFloatOutOfRange, f)
 	}
 	return nil
@@ -187,7 +187,7 @@ func Numeric24ValidateFloatRange(f float64) error {
 // truncated value and an exact one is the true sum, truncated, and any other
 // sum of values that are not exact is approximate; see the package
 // documentation.
-func (n Numeric24) Add(n2 Numeric24) Numeric24 {
+func (n N192) Add(n2 N192) N192 {
 	return n.add(n2)
 }
 
@@ -195,7 +195,7 @@ func (n Numeric24) Add(n2 Numeric24) Numeric24 {
 // from a larger exact one gives the true difference cut short, which is one
 // unit in the last place less than the difference of the digits: 1 less ~0.3
 // is ~0.699999999999999999999999999999999999.
-func (n Numeric24) Sub(n2 Numeric24) Numeric24 {
+func (n N192) Sub(n2 N192) N192 {
 	return n.sub(n2)
 }
 
@@ -203,9 +203,9 @@ func (n Numeric24) Sub(n2 Numeric24) Numeric24 {
 // non-zero digit is dropped the result is truncated and reports HasUnderflow.
 // A product with a factor that is not exact is approximate, unless the other
 // factor is exactly one or minus one, or exactly zero and the factor is
-// truncated or a certain overflow, when the product is exactly zero. Numeric24Zero
+// truncated or a certain overflow, when the product is exactly zero. N192Zero
 // times a value that claims nothing is an approximate zero.
-func (n Numeric24) Mul(n2 Numeric24) Numeric24 {
+func (n N192) Mul(n2 N192) N192 {
 	return n.mul(n2)
 }
 
@@ -216,7 +216,7 @@ func (n Numeric24) Mul(n2 Numeric24) Numeric24 {
 // A truncated value divided by an exact whole number is still truncated: the
 // true quotient, cut short. Any other quotient of values that are not exact
 // is approximate.
-func (n Numeric24) Div(n2 Numeric24) Numeric24 {
+func (n N192) Div(n2 N192) N192 {
 	return n.div(n2)
 }
 
@@ -234,13 +234,13 @@ func (n Numeric24) Div(n2 Numeric24) Numeric24 {
 // an approximate value or an overflow reached through an inexact one, which
 // may truly be zero or any size: the results are then what the digits give,
 // marked approximate.
-func (n Numeric24) DivRem(n2 Numeric24) (q, r Numeric24) {
+func (n N192) DivRem(n2 N192) (q, r N192) {
 	return n.divRem(n2)
 }
 
 // Mod returns the remainder of n / n2, as DivRem does. Unlike DivRem it never
 // overflows, because the quotient is not needed.
-func (n Numeric24) Mod(n2 Numeric24) Numeric24 {
+func (n N192) Mod(n2 N192) N192 {
 	return n.mod(n2)
 }
 
@@ -261,27 +261,27 @@ func (n Numeric24) Mod(n2 Numeric24) Numeric24 {
 // nothing and give an approximate 1. A zero raised to a negative
 // power is NaN, as division by zero is. An overflow raised to a positive
 // power is an overflow, and to a negative power NaN.
-func (n Numeric24) Pow(exp int) Numeric24 {
+func (n N192) Pow(exp int) N192 {
 	if exp == 2 && (!truncated(n.flags()) || !n.isZero()) {
 		// A square is one multiplication. fxPow makes the same exception for
 		// a zero that was cut short, and the two conditions must be kept in
 		// step: this one may never take a value that fxPow would not.
 		return n.mul(n)
 	}
-	var x f24
+	var x f192
 	n.unpack(&x)
-	var z f24
+	var z f192
 	fxPow(z[:], x[:], exp)
 	return z.pack()
 }
 
 // Neg returns -n. The negation of zero is zero.
-func (n Numeric24) Neg() Numeric24 {
+func (n N192) Neg() N192 {
 	return n.neg()
 }
 
 // Abs returns the absolute value of n.
-func (n Numeric24) Abs() Numeric24 {
+func (n N192) Abs() N192 {
 	return n.abs()
 }
 
@@ -304,13 +304,13 @@ func (n Numeric24) Abs() Numeric24 {
 // Rounding that carries past the top of the range gives an overflow; this
 // includes rounding to a unit that is itself out of range, which leaves zero
 // unless the mode rounds up. An undefined mode gives NaN.
-func (n Numeric24) Round(places int, mode RoundMode) Numeric24 {
+func (n N192) Round(places int, mode RoundMode) N192 {
 	return n.round(places, mode)
 }
 
 // Truncate returns n with every digit after the given number of decimal
 // places discarded. It is Round(places, RoundTowards).
-func (n Numeric24) Truncate(places int) Numeric24 {
+func (n N192) Truncate(places int) N192 {
 	return n.Round(places, RoundTowards)
 }
 
@@ -318,20 +318,20 @@ func (n Numeric24) Truncate(places int) Numeric24 {
 // digits using mode: 123.456 to two digits is 120, and 0.05049 to two is
 // 0.05. It is Round at the decimal place that many digits below the leading
 // digit of n, and treats marked values, NaN and overflow exactly as Round
-// does. Numeric24Zero has no leading digit and is returned as it is. Fewer than one
+// does. N192Zero has no leading digit and is returned as it is. Fewer than one
 // digit gives NaN.
 //
 // Rounding up can carry into a new leading digit, as 9.96 to two digits
 // gives 10; the result is then exact to one digit fewer than asked, never
 // more.
-func (n Numeric24) RoundSignificant(digits int, mode RoundMode) Numeric24 {
+func (n N192) RoundSignificant(digits int, mode RoundMode) N192 {
 	if digits < 1 {
-		return Numeric24NaN()
+		return N192NaN()
 	}
 	if n.isNaN() || n.HasOverflow() {
 		return n.Round(0, mode)
 	}
-	var x f24
+	var x f192
 	n.unpack(&x)
 	top, _, ok := digitSpan(x[:])
 	if !ok {
@@ -345,11 +345,11 @@ func (n Numeric24) RoundSignificant(digits int, mode RoundMode) Numeric24 {
 // has four, 0.05 has one, and zero has one. The inexact marks are not
 // counted: ~0.333 has the digits it shows. NaN and an overflow have none, and
 // give 0.
-func (n Numeric24) Precision() int {
+func (n N192) Precision() int {
 	if n.isNaN() || n.HasOverflow() {
 		return 0
 	}
-	var x f24
+	var x f192
 	n.unpack(&x)
 	top, scale, ok := digitSpan(x[:])
 	if !ok {
@@ -360,23 +360,23 @@ func (n Numeric24) Precision() int {
 
 // Scale returns the number of decimal places n uses: one for 12.5, none for
 // 1200, two for 0.05. NaN and an overflow give 0.
-func (n Numeric24) Scale() int {
+func (n N192) Scale() int {
 	if n.isNaN() || n.HasOverflow() {
 		return 0
 	}
-	var x f24
+	var x f192
 	n.unpack(&x)
 	_, scale, _ := digitSpan(x[:])
 	return scale
 }
 
 // Floor returns the largest integer not greater than n.
-func (n Numeric24) Floor() Numeric24 {
+func (n N192) Floor() N192 {
 	return n.Round(0, RoundFloor)
 }
 
 // Ceil returns the smallest integer not less than n.
-func (n Numeric24) Ceil() Numeric24 {
+func (n N192) Ceil() N192 {
 	return n.Round(0, RoundCeiling)
 }
 
@@ -392,7 +392,7 @@ func (n Numeric24) Ceil() Numeric24 {
 // can only happen for a quantum that is an odd number of units in the last
 // place. The stored digits of n are then rounded, which gives one of the two
 // multiples it could be, and the result is approximate.
-func (n Numeric24) Quantize(quantum Numeric24, mode RoundMode) Numeric24 {
+func (n N192) Quantize(quantum N192, mode RoundMode) N192 {
 	return n.quantize(quantum, mode)
 }
 
@@ -404,13 +404,13 @@ func (n Numeric24) Quantize(quantum Numeric24, mode RoundMode) Numeric24 {
 // cmp.Compare for floats. A negative overflow is below every other number
 // and a positive overflow above. Values otherwise compare by their stored
 // value, whether or not they are exact.
-func (n Numeric24) Cmp(n2 Numeric24) int {
+func (n N192) Cmp(n2 N192) int {
 	return n.cmp(n2)
 }
 
 // IsEqual reports whether n and n2 have the same value. It is false if either
 // is NaN.
-func (n Numeric24) IsEqual(n2 Numeric24) bool {
+func (n N192) IsEqual(n2 N192) bool {
 	digits, bits := n.differ(n2)
 	switch {
 	case digits:
@@ -424,22 +424,22 @@ func (n Numeric24) IsEqual(n2 Numeric24) bool {
 }
 
 // IsLessThan reports whether n < n2. It is false if either is NaN.
-func (n Numeric24) IsLessThan(n2 Numeric24) bool {
+func (n N192) IsLessThan(n2 N192) bool {
 	return !n.IsNaN() && !n2.IsNaN() && n.cmp(n2) < 0
 }
 
 // IsLessThanEqual reports whether n <= n2. It is false if either is NaN.
-func (n Numeric24) IsLessThanEqual(n2 Numeric24) bool {
+func (n N192) IsLessThanEqual(n2 N192) bool {
 	return !n.IsNaN() && !n2.IsNaN() && n.cmp(n2) <= 0
 }
 
 // IsGreaterThan reports whether n > n2. It is false if either is NaN.
-func (n Numeric24) IsGreaterThan(n2 Numeric24) bool {
+func (n N192) IsGreaterThan(n2 N192) bool {
 	return !n.IsNaN() && !n2.IsNaN() && n.cmp(n2) > 0
 }
 
 // IsGreaterEqual reports whether n >= n2. It is false if either is NaN.
-func (n Numeric24) IsGreaterEqual(n2 Numeric24) bool {
+func (n N192) IsGreaterEqual(n2 N192) bool {
 	return !n.IsNaN() && !n2.IsNaN() && n.cmp(n2) >= 0
 }
 
@@ -452,11 +452,11 @@ func (n Numeric24) IsGreaterEqual(n2 Numeric24) bool {
 // approximate, or an overflow reached through an inexact value, the other may
 // truly lie on either side of it, so the result is the one the digits give,
 // marked approximate.
-func (n Numeric24) Min(n2 Numeric24) Numeric24 {
-	var x, y f24
+func (n N192) Min(n2 N192) N192 {
+	var x, y f192
 	n.unpack(&x)
 	n2.unpack(&y)
-	var z f24
+	var z f192
 	fxMinMax(z[:], x[:], y[:], false)
 	return z.pack()
 }
@@ -464,56 +464,56 @@ func (n Numeric24) Min(n2 Numeric24) Numeric24 {
 // Max returns the larger of n and n2, or NaN if either is NaN. Ties between
 // values that differ only in their marks are broken as for Min, and a value
 // that is not to be relied on makes the result approximate as it does there.
-func (n Numeric24) Max(n2 Numeric24) Numeric24 {
-	var x, y f24
+func (n N192) Max(n2 N192) N192 {
+	var x, y f192
 	n.unpack(&x)
 	n2.unpack(&y)
-	var z f24
+	var z f192
 	fxMinMax(z[:], x[:], y[:], true)
 	return z.pack()
 }
 
 // Sign returns -1 if n is negative, +1 if it is positive, and 0 if it is zero
 // or NaN.
-func (n Numeric24) Sign() int {
-	var x f24
+func (n N192) Sign() int {
+	var x f192
 	n.unpack(&x)
 	return signOf(x[:], n.flags())
 }
 
 // IsZero reports whether the value of n is zero. It is false for NaN.
-func (n Numeric24) IsZero() bool {
+func (n N192) IsZero() bool {
 	return n.isZero()
 }
 
 // IsNegative reports whether n is less than zero.
-func (n Numeric24) IsNegative() bool {
+func (n N192) IsNegative() bool {
 	return n.Sign() < 0
 }
 
 // IsPositive reports whether n is greater than zero.
-func (n Numeric24) IsPositive() bool {
+func (n N192) IsPositive() bool {
 	return n.Sign() > 0
 }
 
 // IsInteger reports whether n is certainly a whole number: a finite, exact
 // value with no fractional part. An inexact value has lost digits below the
 // last decimal place, so it is not one whatever its stored digits are.
-func (n Numeric24) IsInteger() bool {
-	var x f24
+func (n N192) IsInteger() bool {
+	var x f192
 	n.unpack(&x)
 	return isInteger(x[:])
 }
 
 // IsNaN reports whether n is not a number.
-func (n Numeric24) IsNaN() bool {
+func (n N192) IsNaN() bool {
 	return n.isNaN()
 }
 
 // HasOverflow reports whether n, or a value it was computed from, exceeded
 // the range of the type. The magnitude of an overflowed value is unknown; it
 // is stored and printed as the largest value the type can hold.
-func (n Numeric24) HasOverflow() bool {
+func (n N192) HasOverflow() bool {
 	return n.flags()&(flagNaN|flagOver) == flagOver
 }
 
@@ -523,7 +523,7 @@ func (n Numeric24) HasOverflow() bool {
 // IsTruncated and IsApproximate for the two kinds. It is also true of an
 // overflow reached through an inexact value, printed '~<'. It is the opposite
 // of IsExact for a finite value, and false for NaN.
-func (n Numeric24) HasUnderflow() bool {
+func (n N192) HasUnderflow() bool {
 	return n.flags()&(flagNaN|flagInexact) == flagInexact
 }
 
@@ -536,7 +536,7 @@ func (n Numeric24) HasUnderflow() bool {
 // Because the true value is known that closely, Round and Quantize of a
 // truncated value give the true value rounded, exactly, in every case but
 // the one their documentation describes, where the result is approximate.
-func (n Numeric24) IsTruncated() bool {
+func (n N192) IsTruncated() bool {
 	return n.flags()&(flagNaN|flagOver|flagInexact|flagApprox) == flagInexact
 }
 
@@ -547,7 +547,7 @@ func (n Numeric24) IsTruncated() bool {
 //
 // Round and Quantize of an approximate value round the stored digits, and the
 // result is still approximate. Use AsExact to take the digits as they are.
-func (n Numeric24) IsApproximate() bool {
+func (n N192) IsApproximate() bool {
 	return n.flags()&flagApprox != 0
 }
 
@@ -555,31 +555,31 @@ func (n Numeric24) IsApproximate() bool {
 // to be the value. It is how a caller accepts a truncated or approximate
 // result, for instance to store it, having decided that its digits are good
 // enough. NaN and overflow are returned as they are.
-func (n Numeric24) AsExact() Numeric24 {
-	var x f24
+func (n N192) AsExact() N192 {
+	var x f192
 	n.unpack(&x)
-	var z f24
+	var z f192
 	fxAsExact(z[:], x[:])
 	return z.pack()
 }
 
 // IsUnderOverNaN reports whether n is NaN, has overflowed, or is inexact. It
 // is the opposite of IsExact.
-func (n Numeric24) IsUnderOverNaN() bool {
+func (n N192) IsUnderOverNaN() bool {
 	return n.flags()&(flagNaN|flagOver|flagInexact) != 0
 }
 
 // IsExact reports whether n is an ordinary number that exactly represents the
 // result of the calculation that produced it: not NaN, not overflowed and not
 // inexact.
-func (n Numeric24) IsExact() bool {
+func (n N192) IsExact() bool {
 	return n.flags()&(flagNaN|flagOver|flagInexact) == 0
 }
 
 // Int returns the whole part of n, truncated toward zero. NaN gives 0, and a
 // value outside the range of int64 gives the nearest int64. Use Int64 to
 // detect those cases.
-func (n Numeric24) Int() int64 {
+func (n N192) Int() int64 {
 	v, _ := n.int64()
 	return v
 }
@@ -587,7 +587,7 @@ func (n Numeric24) Int() int64 {
 // Int64 returns the whole part of n, truncated toward zero, and whether that
 // is a faithful conversion. ok is false if n is NaN, has overflowed, or is
 // outside the range of int64.
-func (n Numeric24) Int64() (v int64, ok bool) {
+func (n N192) Int64() (v int64, ok bool) {
 	return n.int64()
 }
 
@@ -595,15 +595,15 @@ func (n Numeric24) Int64() (v int64, ok bool) {
 // gives an infinity. A float64 cannot hold most decimal fractions exactly, so
 // the result is for display or for handing to code that needs a float; do not
 // carry on calculating with it.
-func (n Numeric24) Float64() float64 {
+func (n N192) Float64() float64 {
 	return n.float64()
 }
 
-// String returns the canonical text of n, which Numeric24FromString reads back to the
+// String returns the canonical text of n, which N192FromString reads back to the
 // identical value. Trailing zeros are not printed. A truncated value has a
 // leading '~' and an approximate one '~~', an overflow is written as '<'
 // followed by the largest value the type can hold, and NaN is "NaN".
-func (n Numeric24) String() string {
+func (n N192) String() string {
 	switch f := n.flags(); {
 	case f == 0 && n.isZero():
 		return "0"
@@ -621,8 +621,8 @@ func (n Numeric24) String() string {
 // zeros has no minus sign. A value that rounds up past
 // the range is written as the limit of the range, a 1 followed by zeros. NaN
 // and an overflow are written as String writes them.
-func (n Numeric24) StringFixed(places int) string {
-	var x f24
+func (n N192) StringFixed(places int) string {
+	var x f192
 	n.unpack(&x)
 	var buf [maxTextLen]byte
 	return string(appendFixed(buf[:0], x[:], places))
@@ -630,8 +630,8 @@ func (n Numeric24) StringFixed(places int) string {
 
 // AppendFixed appends the text StringFixed would return to b. It does not
 // allocate if b has room.
-func (n Numeric24) AppendFixed(b []byte, places int) []byte {
-	var x f24
+func (n N192) AppendFixed(b []byte, places int) []byte {
+	var x f192
 	n.unpack(&x)
 	return appendFixed(b, x[:], places)
 }
@@ -639,21 +639,21 @@ func (n Numeric24) AppendFixed(b []byte, places int) []byte {
 // AppendText appends the text String would return to b. It does not allocate
 // if b has room, which makes it the way to format without garbage. It
 // implements encoding.TextAppender and never returns an error.
-func (n Numeric24) AppendText(b []byte) ([]byte, error) {
+func (n N192) AppendText(b []byte) ([]byte, error) {
 	return n.appendText(b), nil
 }
 
 // MarshalText implements encoding.TextMarshaler using the text String
 // returns.
-func (n Numeric24) MarshalText() ([]byte, error) {
+func (n N192) MarshalText() ([]byte, error) {
 	var buf [maxTextLen]byte
 	return append([]byte(nil), n.appendText(buf[:0])...), nil
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler. It accepts whatever
-// Numeric24FromString accepts and does not retain text. On error n is left unchanged.
-func (n *Numeric24) UnmarshalText(text []byte) error {
-	v, err := Numeric24FromBytes(text)
+// N192FromString accepts and does not retain text. On error n is left unchanged.
+func (n *N192) UnmarshalText(text []byte) error {
+	v, err := N192FromBytes(text)
 	if err != nil {
 		return err
 	}
@@ -667,7 +667,7 @@ func (n *Numeric24) UnmarshalText(text []byte) error {
 //
 // encoding/json escapes the '<' of an overflow as \u003c in its output;
 // UnmarshalJSON reads either spelling.
-func (n Numeric24) MarshalJSON() ([]byte, error) {
+func (n N192) MarshalJSON() ([]byte, error) {
 	var buf [maxTextLen + 2]byte
 	b := append(buf[:0], '"')
 	b = n.appendText(b)
@@ -676,11 +676,11 @@ func (n Numeric24) MarshalJSON() ([]byte, error) {
 }
 
 // UnmarshalJSON implements json.Unmarshaler. It accepts a JSON string or a
-// bare JSON number, and reads the text of either as Numeric24FromString would: a
+// bare JSON number, and reads the text of either as N192FromString would: a
 // string may hold NaN or a marked value, and digits that do not fit set a
 // mark rather than failing. JSON null leaves n unchanged, as it does for the
 // built-in types. On error n is left unchanged.
-func (n *Numeric24) UnmarshalJSON(data []byte) error {
+func (n *N192) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		return nil
 	}
@@ -700,7 +700,7 @@ func (n *Numeric24) UnmarshalJSON(data []byte) error {
 // There is no UnmarshalJSONFrom to match. UnmarshalJSON already reads
 // without allocating, and both packages call it a little faster than they
 // would the streaming method.
-func (n Numeric24) MarshalJSONTo(enc *jsontext.Encoder) error {
+func (n N192) MarshalJSONTo(enc *jsontext.Encoder) error {
 	b := append(enc.AvailableBuffer(), '"')
 	b = n.appendText(b)
 	return enc.WriteValue(append(b, '"'))
@@ -712,15 +712,15 @@ func (n Numeric24) MarshalJSONTo(enc *jsontext.Encoder) error {
 // The encoding is the in-memory layout written big-endian. It is compact and
 // fast, and sorts nothing: use it for caches, hashing and wire formats, not
 // for keys that must order numerically.
-func (n Numeric24) AppendBinary(b []byte) ([]byte, error) {
-	var x f24
+func (n N192) AppendBinary(b []byte) ([]byte, error) {
+	var x f192
 	n.unpack(&x)
 	return appendBinary(b, x[:]), nil
 }
 
 // MarshalBinary implements encoding.BinaryMarshaler. See AppendBinary.
-func (n Numeric24) MarshalBinary() ([]byte, error) {
-	var x f24
+func (n N192) MarshalBinary() ([]byte, error) {
+	var x f192
 	n.unpack(&x)
 	return appendBinary(make([]byte, 0, 4*len(x)), x[:]), nil
 }
@@ -730,8 +730,8 @@ func (n Numeric24) MarshalBinary() ([]byte, error) {
 // ErrInvalidBinary, leaving n unchanged. Data that is in range but not what
 // AppendBinary writes, such as a negative exact zero, is accepted as the
 // value it stands for in that value's one representation.
-func (n *Numeric24) UnmarshalBinary(data []byte) error {
-	var z f24
+func (n *N192) UnmarshalBinary(data []byte) error {
+	var z f192
 	if err := fromBinary(z[:], data); err != nil {
 		return err
 	}
@@ -742,7 +742,7 @@ func (n *Numeric24) UnmarshalBinary(data []byte) error {
 // Format implements fmt.Formatter.
 //
 //	%v %s   the text String returns
-//	%#v     Numeric24(text)
+//	%#v     N192(text)
 //	%q      the text in double quotes
 //	%d      the whole part, truncated toward zero
 //	%f %F   exact decimal with the given precision (default 6), rounded half
@@ -757,17 +757,17 @@ func (n *Numeric24) UnmarshalBinary(data []byte) error {
 // overflow prints as +Inf or -Inf, and a value that rounds up past the range
 // prints as the limit of the range. %v, %s and %q honour width and '-', and
 // %s a precision, which cuts the text short as it does a string. Any other verb prints the usual
-// %!verb(Numeric24=text) notice.
-func (n Numeric24) Format(f fmt.State, verb rune) {
-	var x f24
+// %!verb(N192=text) notice.
+func (n N192) Format(f fmt.State, verb rune) {
+	var x f192
 	n.unpack(&x)
-	format(f, verb, x[:], "Numeric24")
+	format(f, verb, x[:], "N192")
 }
 
 // FormatAs is Format for a type that goes by another name, which is the name
 // %#v and the notice for an unknown verb print.
-func (n Numeric24) FormatAs(f fmt.State, verb rune, name string) {
-	var x f24
+func (n N192) FormatAs(f fmt.State, verb rune, name string) {
+	var x f192
 	n.unpack(&x)
 	format(f, verb, x[:], name)
 }

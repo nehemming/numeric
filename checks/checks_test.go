@@ -14,7 +14,7 @@ import (
 
 const decimals = 36
 
-// number is the method set Numeric24 and Numeric share.
+// number is the method set N192 and Numeric share.
 type number[T any] interface {
 	Add(T) T
 	Sub(T) T
@@ -49,7 +49,7 @@ type kind[T number[T]] struct {
 }
 
 var (
-	narrow = kind[numeric.N192]{"Numeric24", 18, numeric.N192FromString, numeric.N192FromFloat64, numeric.N192Sum, numeric.N192Avg}
+	narrow = kind[numeric.N192]{"N192", 18, numeric.N192FromString, numeric.N192FromFloat64, numeric.N192Sum, numeric.N192Avg}
 	wide   = kind[numeric.Numeric]{"Numeric", 36, numeric.FromString, numeric.FromFloat64, numeric.Sum, numeric.Avg}
 )
 
@@ -295,7 +295,7 @@ func testRandom[T number[T]](t *testing.T, k kind[T]) {
 }
 
 func TestAgainstShopspring(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testRandom(t, narrow) })
+	t.Run("N192", func(t *testing.T) { testRandom(t, narrow) })
 	t.Run("Numeric", func(t *testing.T) { testRandom(t, wide) })
 }
 
@@ -326,7 +326,7 @@ func TestKnownValues(t *testing.T) {
 	for _, p := range pairs {
 		for _, places := range []int{-3, 0, 1, 2, 9, 18, 35, 36} {
 			if !compare(t, narrow, p[0], p[1], places) {
-				t.Errorf("Numeric24: (%s, %s) was not comparable", p[0], p[1])
+				t.Errorf("N192: (%s, %s) was not comparable", p[0], p[1])
 			}
 			if !compare(t, wide, p[0], p[1], places) {
 				t.Errorf("Numeric: (%s, %s) was not comparable", p[0], p[1])
@@ -346,10 +346,10 @@ func TestFloatConversion(t *testing.T) {
 		}
 		d := decimal.NewFromFloat(f)
 		if got, want := numeric.N192FromFloat64(f).String(), narrow.want(d); got != want {
-			t.Fatalf("Numeric24 Numeric24FromFloat64(%v) = %s, shopspring says %s", f, got, want)
+			t.Fatalf("N192 N192FromFloat64(%v) = %s, shopspring says %s", f, got, want)
 		}
 		if got, want := numeric.FromFloat64(f).String(), wide.want(d); got != want {
-			t.Fatalf("Numeric Numeric24FromFloat64(%v) = %s, shopspring says %s", f, got, want)
+			t.Fatalf("Numeric N192FromFloat64(%v) = %s, shopspring says %s", f, got, want)
 		}
 	}
 }

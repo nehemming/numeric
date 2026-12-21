@@ -214,8 +214,8 @@ func TestBand(t *testing.T) {
 	if quick() {
 		rounds = 300
 	}
-	t.Run("Numeric24", func(t *testing.T) { testBand(t, kind24, rounds) })
-	t.Run("Numeric", func(t *testing.T) { testBand(t, kind32, rounds) })
+	t.Run("N192", func(t *testing.T) { testBand(t, kind192, rounds) })
+	t.Run("Numeric", func(t *testing.T) { testBand(t, kind256, rounds) })
 }
 
 func testBandCases[N bandNum[N]](t *testing.T, k kind[N]) {
@@ -375,8 +375,8 @@ func testBandCases[N bandNum[N]](t *testing.T, k kind[N]) {
 }
 
 func TestBandCases(t *testing.T) {
-	testBandCases(t, kind24)
-	testBandCases(t, kind32)
+	testBandCases(t, kind192)
+	testBandCases(t, kind256)
 }
 
 // The span that spares a division is checked for doing its job, as well as
@@ -384,8 +384,8 @@ func TestBandCases(t *testing.T) {
 // each price once and little more; without the span it reads every price
 // twice, once to round it and once to compare the band it gets.
 func TestBandReadsEachPriceOnce(t *testing.T) {
-	testBandReadsEachPriceOnce(t, kind24)
-	testBandReadsEachPriceOnce(t, kind32)
+	testBandReadsEachPriceOnce(t, kind192)
+	testBandReadsEachPriceOnce(t, kind256)
 }
 
 func testBandReadsEachPriceOnce[N bandNum[N]](t *testing.T, k kind[N]) {

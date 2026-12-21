@@ -36,7 +36,7 @@ func TestN128Message(t *testing.T) {
 	}
 	for _, text := range texts {
 		n := numeric.N128MustFromString(text)
-		wire, err := proto.Marshal(nproto.New128(n))
+		wire, err := proto.Marshal(nproto.NewN128(n))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,19 +49,19 @@ func TestN128Message(t *testing.T) {
 			t.Fatalf("%s came back as %s (%v)", n, got, err)
 		}
 		// The wider readers take the same bytes.
-		var as256 nproto.Numeric
-		var as192 nproto.Numeric24
+		var as256 nproto.N256
+		var as192 nproto.N192
 		if proto.Unmarshal(wire, &as256) != nil || proto.Unmarshal(wire, &as192) != nil {
 			t.Fatal("the wider messages did not read it")
 		}
-		w256, err1 := as256.AsNumeric()
-		w192, err2 := as192.AsNumeric24()
+		w256, err1 := as256.AsN256()
+		w192, err2 := as192.AsN192()
 		if err1 != nil || err2 != nil || w256 != numeric.FromN128(n) || w192 != n192.FromN128(n) {
 			t.Fatalf("%s read wider as %s (%v) and %s (%v)", n, w256, err1, w192, err2)
 		}
 		// And it reads theirs, narrowing.
-		wide, _ := proto.Marshal(nproto.New(numeric.FromN128(n)))
-		mid, _ := proto.Marshal(nproto.New24(n192.FromN128(n)))
+		wide, _ := proto.Marshal(nproto.NewN256(numeric.FromN128(n)))
+		mid, _ := proto.Marshal(nproto.NewN192(n192.FromN128(n)))
 		// An overflow has no place in the 32-byte type, whose range is
 		// wider, and is NaN there; the 24-byte type has the same range.
 		for src, want := range map[string]numeric.N128{
@@ -76,9 +76,9 @@ func TestN128Message(t *testing.T) {
 			}
 		}
 		// Text.
-		d, err := nproto.NewDecimal128(n)
+		d, err := nproto.NewDecimalN128(n)
 		if n.IsExact() {
-			if got, err2 := nproto.FromDecimal128(d); err != nil || err2 != nil || got != n {
+			if got, err2 := nproto.FromDecimalN128(d); err != nil || err2 != nil || got != n {
 				t.Fatalf("%s as a Decimal is %v, and back %s (%v, %v)", n, d, got, err, err2)
 			}
 		} else if d != nil || !errors.Is(err, numeric.ErrNotExact) {
@@ -90,7 +90,7 @@ func TestN128Message(t *testing.T) {
 	for text, want := range map[string]string{
 		"1.0000000000000000005": "~1", "1234567890123456789": "<999999999999999999.999999999999999999", "NaN": "NaN",
 	} {
-		m := &nproto.N128{Value: nproto.New(numeric.MustFromString(text)).GetValue()}
+		m := &nproto.N128{Value: nproto.NewN256(numeric.MustFromString(text)).GetValue()}
 		if got, err := m.AsN128(); err != nil || got.String() != want {
 			t.Errorf("%s narrowed is %s (%v), want %s", text, got, err, want)
 		}
@@ -100,7 +100,7 @@ func TestN128Message(t *testing.T) {
 	if got, err := absent.AsN128(); err != nil || !got.IsZero() || !got.IsExact() {
 		t.Errorf("an absent message is %s (%v)", got, err)
 	}
-	if got, err := nproto.FromDecimal128(nil); err != nil || !got.IsZero() {
+	if got, err := nproto.FromDecimalN128(nil); err != nil || !got.IsZero() {
 		t.Errorf("an absent Decimal is %s (%v)", got, err)
 	}
 	for _, bad := range [][]byte{{1}, bytes.Repeat([]byte{0xff}, 16), bytes.Repeat([]byte{0xff}, 24), bytes.Repeat([]byte{0xff}, 32), make([]byte, 17)} {
@@ -110,12 +110,12 @@ func TestN128Message(t *testing.T) {
 		}
 	}
 	for _, text := range []string{"1.0000000000000000001", "1234567890123456789", "x", "~1"} {
-		if got, err := nproto.FromDecimal128(&decimal.Decimal{Value: text}); err == nil || !got.IsNaN() {
+		if got, err := nproto.FromDecimalN128(&decimal.Decimal{Value: text}); err == nil || !got.IsNaN() {
 			t.Errorf("Decimal %q was read as %s", text, got)
 		}
 	}
 
-	m := nproto.New128(numeric.N128One(false))
+	m := nproto.NewN128(numeric.N128One(false))
 	if a := testing.AllocsPerRun(100, func() { m.Set(numeric.N128One(false)) }); a != 0 {
 		t.Errorf("Set allocates %v times", a)
 	}

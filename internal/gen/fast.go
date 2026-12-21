@@ -49,7 +49,7 @@ func fastSource() []byte {
 	for _, w := range []struct {
 		name  string
 		limbs int
-	}{{"f24", 6}, {"f32", 8}} {
+	}{{"f192", 6}, {"f256", 8}} {
 		b.WriteString("\n")
 		fastAdd(&b, w.name, w.limbs)
 		b.WriteString("\n")

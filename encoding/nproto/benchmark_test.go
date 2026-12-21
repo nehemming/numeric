@@ -19,28 +19,28 @@ var (
 func BenchmarkBinaryNew(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = nproto.New(benchValue)
+		_ = nproto.NewN256(benchValue)
 	}
 }
 
 func BenchmarkBinarySet(b *testing.B) {
-	var m nproto.Numeric
+	var m nproto.N256
 	b.ReportAllocs()
 	for b.Loop() {
 		m.Set(benchValue)
 	}
 }
 
-func BenchmarkBinaryAsNumeric(b *testing.B) {
-	m := nproto.New(benchValue)
+func BenchmarkBinaryAsN256(b *testing.B) {
+	m := nproto.NewN256(benchValue)
 	b.ReportAllocs()
 	for b.Loop() {
-		sinkNumeric, errSink = m.AsNumeric()
+		sinkNumeric, errSink = m.AsN256()
 	}
 }
 
 func BenchmarkBinaryMarshal(b *testing.B) {
-	m := nproto.New(benchValue)
+	m := nproto.NewN256(benchValue)
 	b.ReportAllocs()
 	for b.Loop() {
 		sinkBytes, errSink = proto.Marshal(m)
@@ -48,33 +48,33 @@ func BenchmarkBinaryMarshal(b *testing.B) {
 }
 
 func BenchmarkBinaryUnmarshal(b *testing.B) {
-	wire, _ := proto.Marshal(nproto.New(benchValue))
-	var m nproto.Numeric
+	wire, _ := proto.Marshal(nproto.NewN256(benchValue))
+	var m nproto.N256
 	b.ReportAllocs()
 	for b.Loop() {
 		m.Reset()
 		errSink = proto.Unmarshal(wire, &m)
-		sinkNumeric, errSink = m.AsNumeric()
+		sinkNumeric, errSink = m.AsN256()
 	}
 }
 
 func BenchmarkDecimalNew(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
-		_, errSink = nproto.NewDecimal(benchValue)
+		_, errSink = nproto.NewDecimalN256(benchValue)
 	}
 }
 
 func BenchmarkDecimalFrom(b *testing.B) {
-	d, _ := nproto.NewDecimal(benchValue)
+	d, _ := nproto.NewDecimalN256(benchValue)
 	b.ReportAllocs()
 	for b.Loop() {
-		sinkNumeric, errSink = nproto.FromDecimal(d)
+		sinkNumeric, errSink = nproto.FromDecimalN256(d)
 	}
 }
 
 func BenchmarkDecimalMarshal(b *testing.B) {
-	d, _ := nproto.NewDecimal(benchValue)
+	d, _ := nproto.NewDecimalN256(benchValue)
 	b.ReportAllocs()
 	for b.Loop() {
 		sinkBytes, errSink = proto.Marshal(d)
@@ -82,13 +82,13 @@ func BenchmarkDecimalMarshal(b *testing.B) {
 }
 
 func BenchmarkDecimalUnmarshal(b *testing.B) {
-	d, _ := nproto.NewDecimal(benchValue)
+	d, _ := nproto.NewDecimalN256(benchValue)
 	wire, _ := proto.Marshal(d)
 	var m decimal.Decimal
 	b.ReportAllocs()
 	for b.Loop() {
 		m.Reset()
 		errSink = proto.Unmarshal(wire, &m)
-		sinkNumeric, errSink = nproto.FromDecimal(&m)
+		sinkNumeric, errSink = nproto.FromDecimalN256(&m)
 	}
 }

@@ -5,9 +5,9 @@
 //
 // # The binary messages: closed systems
 //
-// The messages Numeric and Numeric24, defined in proto/numeric/v1/numeric.proto
+// The messages N256 and N192, defined in proto/numeric/v1/numeric.proto
 // and generated into this package, hold a value in the fixed binary form of
-// numeric.Numeric.MarshalBinary: 32 bytes, or 24 for Numeric24. Nothing is
+// numeric.Numeric.MarshalBinary: 32 bytes, or 24 for N192. Nothing is
 // lost: NaN, an overflow and both inexact marks all survive. Use them between
 // services that all understand the form, which the .proto file documents byte
 // by byte for readers in other languages.
@@ -15,22 +15,22 @@
 //	import "numeric/v1/numeric.proto";
 //
 //	message Level {
-//	  numeric.v1.Numeric price = 1;
-//	  numeric.v1.Numeric quantity = 2;
+//	  numeric.v1.N256 price = 1;
+//	  numeric.v1.N256 quantity = 2;
 //	}
 //
-// New and New24 make a message from a value, and AsNumeric and AsNumeric24
+// NewN256 and NewN192 make a message from a value, and AsN256 and AsN192
 // read one back:
 //
-//	level := &pb.Level{Price: nproto.New(price), Quantity: nproto.New(qty)}
-//	price, err := level.GetPrice().AsNumeric()
+//	level := &pb.Level{Price: nproto.NewN256(price), Quantity: nproto.NewN256(qty)}
+//	price, err := level.GetPrice().AsN256()
 //
-// Because the form keeps every mark, a nil error from AsNumeric means the
+// Because the form keeps every mark, a nil error from AsN256 means the
 // bytes were well formed, not that the value is an ordinary number: one that
 // was written as NaN is read as NaN. Check IsExact where only an ordinary
 // number will do.
 //
-// N128 is the same for the 16-byte numeric.N128, with New128 and AsN128. The
+// N128 is the same for the 16-byte numeric.N128, with NewN128 and AsN128. The
 // three decimal messages read each other's bytes: a field can be widened, or
 // narrowed, while older writers are still in use. Narrowing a value that does
 // not fit gives an overflow or an inexact value, as the conversion methods of
@@ -42,8 +42,8 @@
 // binary form: two's complement, most significant byte first, in 16 or 32
 // bytes. NewI128 and AsI128, and so on for each, convert. A message of one
 // width reads the bytes of the other width of its own sign; a number that
-// does not fit the narrower type is an error, since an integer has no way to
-// say it overflowed.
+// does not fit the narrower type is an error, since an integer cannot record
+// that it overflowed.
 //
 // # google.type.Decimal: open interfaces
 //
@@ -57,12 +57,12 @@
 //	  google.type.Decimal price = 1;
 //	}
 //
-// NewDecimal and FromDecimal convert to and from it, and their Numeric24
-// forms do the same for that type. A Decimal can only say a plain number, so
-// both directions are strict: NewDecimal refuses NaN, an overflow and an
-// inexact value, and FromDecimal refuses text the type does not hold exactly.
+// NewDecimalN256 and FromDecimalN256 convert to and from it, and their N192
+// forms do the same for that type. A Decimal can only hold a plain number, so
+// both directions are strict: NewDecimalN256 refuses NaN, an overflow and an
+// inexact value, and FromDecimalN256 refuses text the type does not hold exactly.
 // A nil error from either therefore does mean an ordinary, exact number.
-// NewDecimal128 and FromDecimal128 are the forms for numeric.N128.
+// NewDecimalN128 and FromDecimalN128 are the forms for numeric.N128.
 //
 // The integers go the same way through NewDecimalI128, FromDecimalI128 and
 // the like. An integer is always a plain number, so writing one cannot fail.

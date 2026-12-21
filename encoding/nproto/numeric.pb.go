@@ -33,7 +33,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Numeric is a signed decimal number with up to 36 digits before the decimal
+// N256 is a signed decimal number with up to 36 digits before the decimal
 // point and exactly 36 after it.
 //
 // # Layout of value
@@ -79,11 +79,11 @@ const (
 //
 // # Reading a narrower type
 //
-// Numeric, Numeric24 and N128 have the same shape on the wire, so a field may
+// N256, N192 and N128 have the same shape on the wire, so a field may
 // be changed from a narrower one to a wider one without breaking old writers.
-// A reader of Numeric that finds 24 bytes reads them as a Numeric24, and one
+// A reader of N256 that finds 24 bytes reads them as an N192, and one
 // that finds 16 reads them as an N128. Either always fits.
-type Numeric struct {
+type N256 struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The value in the layout described above: 32 bytes, or empty for zero.
 	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
@@ -91,20 +91,20 @@ type Numeric struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Numeric) Reset() {
-	*x = Numeric{}
+func (x *N256) Reset() {
+	*x = N256{}
 	mi := &file_numeric_v1_numeric_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Numeric) String() string {
+func (x *N256) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Numeric) ProtoMessage() {}
+func (*N256) ProtoMessage() {}
 
-func (x *Numeric) ProtoReflect() protoreflect.Message {
+func (x *N256) ProtoReflect() protoreflect.Message {
 	mi := &file_numeric_v1_numeric_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -116,30 +116,30 @@ func (x *Numeric) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Numeric.ProtoReflect.Descriptor instead.
-func (*Numeric) Descriptor() ([]byte, []int) {
+// Deprecated: Use N256.ProtoReflect.Descriptor instead.
+func (*N256) Descriptor() ([]byte, []int) {
 	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Numeric) GetValue() []byte {
+func (x *N256) GetValue() []byte {
 	if x != nil {
 		return x.Value
 	}
 	return nil
 }
 
-// Numeric24 is a signed decimal number with up to 18 digits before the
+// N192 is a signed decimal number with up to 18 digits before the
 // decimal point and exactly 36 after it.
 //
-// value is 24 bytes: six limbs laid out as for Numeric, with limbs 0 and 1
+// value is 24 bytes: six limbs laid out as for N256, with limbs 0 and 1
 // the whole part and limbs 2 to 5 the fraction. The five flags are the top
-// bits of limbs 0 to 4 as for Numeric, and the top bit of limb 5 is always
+// bits of limbs 0 to 4 as for N256, and the top bit of limb 5 is always
 // zero. An empty value is zero.
 //
-// A reader of Numeric24 that finds 32 bytes reads them as a Numeric and
+// A reader of N192 that finds 32 bytes reads them as an N256 and
 // narrows it: a whole part of more than 18 digits becomes an overflow. One
 // that finds 16 bytes reads them as an N128, which always fits.
-type Numeric24 struct {
+type N192 struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The value in the layout described above: 24 bytes, or empty for zero.
 	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
@@ -147,20 +147,20 @@ type Numeric24 struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Numeric24) Reset() {
-	*x = Numeric24{}
+func (x *N192) Reset() {
+	*x = N192{}
 	mi := &file_numeric_v1_numeric_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Numeric24) String() string {
+func (x *N192) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Numeric24) ProtoMessage() {}
+func (*N192) ProtoMessage() {}
 
-func (x *Numeric24) ProtoReflect() protoreflect.Message {
+func (x *N192) ProtoReflect() protoreflect.Message {
 	mi := &file_numeric_v1_numeric_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -172,12 +172,12 @@ func (x *Numeric24) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Numeric24.ProtoReflect.Descriptor instead.
-func (*Numeric24) Descriptor() ([]byte, []int) {
+// Deprecated: Use N192.ProtoReflect.Descriptor instead.
+func (*N192) Descriptor() ([]byte, []int) {
 	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *Numeric24) GetValue() []byte {
+func (x *N192) GetValue() []byte {
 	if x != nil {
 		return x.Value
 	}
@@ -194,7 +194,7 @@ func (x *Numeric24) GetValue() []byte {
 //
 //	word0 + word1 / 10^18
 //
-// The bits above them are flags, with the meanings given for Numeric:
+// The bits above them are flags, with the meanings given for N256:
 //
 //	word 0  bit 63  negative
 //	word 0  bit 62  NaN; every other bit is zero
@@ -206,8 +206,8 @@ func (x *Numeric24) GetValue() []byte {
 // of the first word and bit 60 of the second are always zero. An empty value
 // is zero.
 //
-// A reader of N128 that finds 24 or 32 bytes reads them as a Numeric24 or a
-// Numeric and narrows it: a whole part of more than 18 digits becomes an
+// A reader of N128 that finds 24 or 32 bytes reads them as an N192 or a
+// N256 and narrows it: a whole part of more than 18 digits becomes an
 // overflow, and decimals past the 18th are cut off and the value marked
 // inexact.
 type N128 struct {
@@ -459,10 +459,10 @@ var File_numeric_v1_numeric_proto protoreflect.FileDescriptor
 const file_numeric_v1_numeric_proto_rawDesc = "" +
 	"\n" +
 	"\x18numeric/v1/numeric.proto\x12\n" +
-	"numeric.v1\"\x1f\n" +
-	"\aNumeric\x12\x14\n" +
-	"\x05value\x18\x01 \x01(\fR\x05value\"!\n" +
-	"\tNumeric24\x12\x14\n" +
+	"numeric.v1\"\x1c\n" +
+	"\x04N256\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
+	"\x04N192\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
 	"\x04N128\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
@@ -489,13 +489,13 @@ func file_numeric_v1_numeric_proto_rawDescGZIP() []byte {
 
 var file_numeric_v1_numeric_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_numeric_v1_numeric_proto_goTypes = []any{
-	(*Numeric)(nil),   // 0: numeric.v1.Numeric
-	(*Numeric24)(nil), // 1: numeric.v1.Numeric24
-	(*N128)(nil),      // 2: numeric.v1.N128
-	(*I128)(nil),      // 3: numeric.v1.I128
-	(*U128)(nil),      // 4: numeric.v1.U128
-	(*I256)(nil),      // 5: numeric.v1.I256
-	(*U256)(nil),      // 6: numeric.v1.U256
+	(*N256)(nil), // 0: numeric.v1.N256
+	(*N192)(nil), // 1: numeric.v1.N192
+	(*N128)(nil), // 2: numeric.v1.N128
+	(*I128)(nil), // 3: numeric.v1.I128
+	(*U128)(nil), // 4: numeric.v1.U128
+	(*I256)(nil), // 5: numeric.v1.I256
+	(*U256)(nil), // 6: numeric.v1.U256
 }
 var file_numeric_v1_numeric_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type

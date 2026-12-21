@@ -18,7 +18,7 @@ import (
 //     to both sides keeps their order, and so on.
 //
 //   - TestWidthsAgree runs every operation in both types on the same values.
-//     Numeric and Numeric24 multiply and divide with different code, sized to
+//     Numeric and N192 multiply and divide with different code, sized to
 //     their limbs, and take different routes through Pow, so agreement
 //     between them is a check on each.
 
@@ -41,8 +41,8 @@ func TestLaws(t *testing.T) {
 	if quick() {
 		n = 6_000
 	}
-	t.Run("Numeric24", func(t *testing.T) { testLaws(t, kind24, n) })
-	t.Run("Numeric", func(t *testing.T) { testLaws(t, kind32, n) })
+	t.Run("N192", func(t *testing.T) { testLaws(t, kind192, n) })
+	t.Run("Numeric", func(t *testing.T) { testLaws(t, kind256, n) })
 }
 
 //nolint:gocritic // a test of the laws of arithmetic compares a value with itself on purpose
@@ -308,19 +308,19 @@ func testLaws[T num[T]](t *testing.T, k kind[T], n int) {
 // agree reports whether narrow is what the compact type must give for an
 // operation whose result in the wide type is wide: the same value and marks
 // if it fits, an overflow of the same sign if it does not.
-func agree(wide Numeric, narrow Numeric24) bool {
+func agree(wide Numeric, narrow N192) bool {
 	negative := func(s string) bool { return strings.HasPrefix(strings.TrimLeft(s, "~"), "-") }
 	switch {
 	case wide.IsNaN():
 		return narrow.IsNaN()
-	case wide.HasOverflow() || wide.Abs().Cmp(numeric24Limit) >= 0:
+	case wide.HasOverflow() || wide.Abs().Cmp(n192Limit) >= 0:
 		return narrow.HasOverflow() && negative(wide.String()) == negative(narrow.String())
 	}
 	return wide.String() == narrow.String()
 }
 
-// numeric24Limit is 1e18, the first whole number Numeric24 cannot hold.
-var numeric24Limit = MustFromString("1e18")
+// n192Limit is 1e18, the first whole number N192 cannot hold.
+var n192Limit = MustFromString("1e18")
 
 func TestWidthsAgree(t *testing.T) {
 	n := soak(100_000)
@@ -329,7 +329,7 @@ func TestWidthsAgree(t *testing.T) {
 	}
 	r := seeded(43)
 	for i := 0; i < n && !t.Failed(); i++ {
-		gen := kind24.random
+		gen := kind192.random
 		if i%3 == 1 {
 			gen = shortValue
 		}
@@ -337,15 +337,15 @@ func TestWidthsAgree(t *testing.T) {
 		if r.Intn(10) == 0 {
 			xs = "~" + xs // an operand that is already inexact follows the same rules
 		}
-		x, y := Numeric24MustFromString(xs), Numeric24MustFromString(ys)
+		x, y := N192MustFromString(xs), N192MustFromString(ys)
 		wx, wy := x.Numeric(), y.Numeric()
-		if wx.String() != x.String() || wx.Numeric24() != x {
+		if wx.String() != x.String() || wx.N192() != x {
 			t.Fatalf("%s does not survive widening and narrowing", x)
 		}
-		check := func(op string, wide Numeric, narrow Numeric24) {
+		check := func(op string, wide Numeric, narrow N192) {
 			t.Helper()
 			if !agree(wide, narrow) {
-				t.Errorf("%s of %s and %s: Numeric gives %s, Numeric24 gives %s", op, x, y, wide, narrow)
+				t.Errorf("%s of %s and %s: Numeric gives %s, N192 gives %s", op, x, y, wide, narrow)
 			}
 		}
 		check("Add", wx.Add(wy), x.Add(y))
@@ -361,8 +361,8 @@ func TestWidthsAgree(t *testing.T) {
 		check("Abs", wx.Abs(), x.Abs())
 		check("Min", wx.Min(wy), x.Min(y))
 		check("Max", wx.Max(wy), x.Max(y))
-		check("Sum", Sum(wx, wy, wx), Numeric24Sum(x, y, x))
-		check("Avg", Avg(wx, wy, wy), Numeric24Avg(x, y, y))
+		check("Sum", Sum(wx, wy, wx), N192Sum(x, y, x))
+		check("Avg", Avg(wx, wy, wy), N192Avg(x, y, y))
 
 		exp := r.Intn(25) - 8
 		if r.Intn(20) == 0 {
@@ -382,20 +382,20 @@ func TestWidthsAgree(t *testing.T) {
 			t.Errorf("the two types describe %s differently", x)
 		}
 		if a, b := wx.Float64(), x.Float64(); math.Float64bits(a) != math.Float64bits(b) {
-			t.Errorf("Float64 of %s: Numeric gives %v, Numeric24 gives %v", x, a, b)
+			t.Errorf("Float64 of %s: Numeric gives %v, N192 gives %v", x, a, b)
 		}
 		wi, wok := wx.Int64()
 		ni, nok := x.Int64()
 		if wi != ni || wok != nok || wx.Int() != x.Int() {
-			t.Errorf("Int64 of %s: Numeric gives %d %v, Numeric24 gives %d %v", x, wi, wok, ni, nok)
+			t.Errorf("Int64 of %s: Numeric gives %d %v, N192 gives %d %v", x, wi, wok, ni, nok)
 		}
 		if a, b := wx.StringFixed(places), x.StringFixed(places); a != b {
-			t.Errorf("StringFixed(%d) of %s: Numeric gives %s, Numeric24 gives %s", places, x, a, b)
+			t.Errorf("StringFixed(%d) of %s: Numeric gives %s, N192 gives %s", places, x, a, b)
 		}
 		wb, err1 := wx.MarshalJSON()
 		nb, err2 := x.MarshalJSON()
 		if err1 != nil || err2 != nil || string(wb) != string(nb) {
-			t.Errorf("JSON of %s: Numeric gives %s (%v), Numeric24 gives %s (%v)", x, wb, err1, nb, err2)
+			t.Errorf("JSON of %s: Numeric gives %s (%v), N192 gives %s (%v)", x, wb, err1, nb, err2)
 		}
 	}
 }
@@ -405,8 +405,8 @@ func TestWidthsAgree(t *testing.T) {
 // of that operand, so this tries one of every size: a single non-zero digit
 // in each whole position, exact and inexact, either side of one.
 func TestOverflowScaledByEverySize(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testOverflowScaled(t, kind24) })
-	t.Run("Numeric", func(t *testing.T) { testOverflowScaled(t, kind32) })
+	t.Run("N192", func(t *testing.T) { testOverflowScaled(t, kind192) })
+	t.Run("Numeric", func(t *testing.T) { testOverflowScaled(t, kind256) })
 }
 
 func testOverflowScaled[T num[T]](t *testing.T, k kind[T]) {

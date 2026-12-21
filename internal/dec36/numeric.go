@@ -24,14 +24,14 @@ var Zero = Numeric{}
 // Check IsExact, or use Parse, which makes all of those errors, for text
 // from outside the program.
 func FromString(s string) (Numeric, error) {
-	var z f32
+	var z f256
 	err := parseString(z[:], s)
 	return z.pack(), err
 }
 
 // FromBytes is FromString for a byte slice. It does not retain b.
 func FromBytes(b []byte) (Numeric, error) {
-	var z f32
+	var z f256
 	err := parseBytes(z[:], b)
 	return z.pack(), err
 }
@@ -45,14 +45,14 @@ func FromBytes(b []byte) (Numeric, error) {
 // of range, and one with more decimal places than the type has. As for
 // FromString, the result is NaN whenever there is an error.
 func Parse(s string) (Numeric, error) {
-	var z f32
+	var z f256
 	err := parseStringStrict(z[:], s)
 	return z.pack(), err
 }
 
 // ParseBytes is the strict parser for a byte slice. It does not retain b.
 func ParseBytes(b []byte) (Numeric, error) {
-	var z f32
+	var z f256
 	err := parseBytesStrict(z[:], b)
 	return z.pack(), err
 }
@@ -70,7 +70,7 @@ func MustFromString(s string) Numeric {
 // FromInt returns i as a Numeric. If i is outside the range of the type the
 // result is an overflow.
 func FromInt(i int64) Numeric {
-	return f32FromInt(i)
+	return f256FromInt(i)
 }
 
 // FromFloat64 returns the shortest decimal that round-trips to f, which is
@@ -82,7 +82,7 @@ func FromInt(i int64) Numeric {
 // A float64 carries at most 17 significant digits, so prefer FromString or
 // FromInt whenever the exact decimal value is known.
 func FromFloat64(f float64) Numeric {
-	var z f32
+	var z f256
 	fromFloat64(z[:], f)
 	return z.pack()
 }
@@ -97,7 +97,7 @@ func One(isNeg bool) Numeric {
 
 // NaN returns a Numeric that is not a number.
 func NaN() Numeric {
-	var z f32
+	var z f256
 	setNaN(z[:])
 	return z.pack()
 }
@@ -117,12 +117,12 @@ func Sum(vals ...Numeric) Numeric {
 		z = z.add(vals[i])
 		if z.flags()&(flagNaN|flagOver|flagInexact) != 0 {
 			var acc wideSum
-			var v f32
+			var v f256
 			for j := range vals {
 				vals[j].unpack(&v)
 				acc.add(v[:])
 			}
-			var sum f32
+			var sum f256
 			acc.sum(sum[:])
 			return sum.pack()
 		}
@@ -148,7 +148,7 @@ func Avg(vals ...Numeric) Numeric {
 		plain = total.flags()&(flagNaN|flagOver|flagInexact) == 0
 	}
 	var acc wideSum
-	var v f32
+	var v f256
 	if plain {
 		total.unpack(&v)
 		acc.add(v[:])
@@ -158,7 +158,7 @@ func Avg(vals ...Numeric) Numeric {
 			acc.add(v[:])
 		}
 	}
-	var z f32
+	var z f256
 	acc.avg(z[:], len(vals))
 	return z.pack()
 }
@@ -266,9 +266,9 @@ func (n Numeric) Pow(exp int) Numeric {
 		// step: this one may never take a value that fxPow would not.
 		return n.mul(n)
 	}
-	var x f32
+	var x f256
 	n.unpack(&x)
-	var z f32
+	var z f256
 	fxPow(z[:], x[:], exp)
 	return z.pack()
 }
@@ -329,7 +329,7 @@ func (n Numeric) RoundSignificant(digits int, mode RoundMode) Numeric {
 	if n.isNaN() || n.HasOverflow() {
 		return n.Round(0, mode)
 	}
-	var x f32
+	var x f256
 	n.unpack(&x)
 	top, _, ok := digitSpan(x[:])
 	if !ok {
@@ -347,7 +347,7 @@ func (n Numeric) Precision() int {
 	if n.isNaN() || n.HasOverflow() {
 		return 0
 	}
-	var x f32
+	var x f256
 	n.unpack(&x)
 	top, scale, ok := digitSpan(x[:])
 	if !ok {
@@ -362,7 +362,7 @@ func (n Numeric) Scale() int {
 	if n.isNaN() || n.HasOverflow() {
 		return 0
 	}
-	var x f32
+	var x f256
 	n.unpack(&x)
 	_, scale, _ := digitSpan(x[:])
 	return scale
@@ -451,10 +451,10 @@ func (n Numeric) IsGreaterEqual(n2 Numeric) bool {
 // truly lie on either side of it, so the result is the one the digits give,
 // marked approximate.
 func (n Numeric) Min(n2 Numeric) Numeric {
-	var x, y f32
+	var x, y f256
 	n.unpack(&x)
 	n2.unpack(&y)
-	var z f32
+	var z f256
 	fxMinMax(z[:], x[:], y[:], false)
 	return z.pack()
 }
@@ -463,10 +463,10 @@ func (n Numeric) Min(n2 Numeric) Numeric {
 // values that differ only in their marks are broken as for Min, and a value
 // that is not to be relied on makes the result approximate as it does there.
 func (n Numeric) Max(n2 Numeric) Numeric {
-	var x, y f32
+	var x, y f256
 	n.unpack(&x)
 	n2.unpack(&y)
-	var z f32
+	var z f256
 	fxMinMax(z[:], x[:], y[:], true)
 	return z.pack()
 }
@@ -474,7 +474,7 @@ func (n Numeric) Max(n2 Numeric) Numeric {
 // Sign returns -1 if n is negative, +1 if it is positive, and 0 if it is zero
 // or NaN.
 func (n Numeric) Sign() int {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	return signOf(x[:], n.flags())
 }
@@ -498,7 +498,7 @@ func (n Numeric) IsPositive() bool {
 // value with no fractional part. An inexact value has lost digits below the
 // last decimal place, so it is not one whatever its stored digits are.
 func (n Numeric) IsInteger() bool {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	return isInteger(x[:])
 }
@@ -554,9 +554,9 @@ func (n Numeric) IsApproximate() bool {
 // result, for instance to store it, having decided that its digits are good
 // enough. NaN and overflow are returned as they are.
 func (n Numeric) AsExact() Numeric {
-	var x f32
+	var x f256
 	n.unpack(&x)
-	var z f32
+	var z f256
 	fxAsExact(z[:], x[:])
 	return z.pack()
 }
@@ -620,7 +620,7 @@ func (n Numeric) String() string {
 // the range is written as the limit of the range, a 1 followed by zeros. NaN
 // and an overflow are written as String writes them.
 func (n Numeric) StringFixed(places int) string {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	var buf [maxTextLen]byte
 	return string(appendFixed(buf[:0], x[:], places))
@@ -629,7 +629,7 @@ func (n Numeric) StringFixed(places int) string {
 // AppendFixed appends the text StringFixed would return to b. It does not
 // allocate if b has room.
 func (n Numeric) AppendFixed(b []byte, places int) []byte {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	return appendFixed(b, x[:], places)
 }
@@ -711,14 +711,14 @@ func (n Numeric) MarshalJSONTo(enc *jsontext.Encoder) error {
 // fast, and sorts nothing: use it for caches, hashing and wire formats, not
 // for keys that must order numerically.
 func (n Numeric) AppendBinary(b []byte) ([]byte, error) {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	return appendBinary(b, x[:]), nil
 }
 
 // MarshalBinary implements encoding.BinaryMarshaler. See AppendBinary.
 func (n Numeric) MarshalBinary() ([]byte, error) {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	return appendBinary(make([]byte, 0, 4*len(x)), x[:]), nil
 }
@@ -729,7 +729,7 @@ func (n Numeric) MarshalBinary() ([]byte, error) {
 // AppendBinary writes, such as a negative exact zero, is accepted as the
 // value it stands for in that value's one representation.
 func (n *Numeric) UnmarshalBinary(data []byte) error {
-	var z f32
+	var z f256
 	if err := fromBinary(z[:], data); err != nil {
 		return err
 	}
@@ -757,7 +757,7 @@ func (n *Numeric) UnmarshalBinary(data []byte) error {
 // %s a precision, which cuts the text short as it does a string. Any other verb prints the usual
 // %!verb(Numeric=text) notice.
 func (n Numeric) Format(f fmt.State, verb rune) {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	format(f, verb, x[:], "Numeric")
 }
@@ -765,7 +765,7 @@ func (n Numeric) Format(f fmt.State, verb rune) {
 // FormatAs is Format for a type that goes by another name, which is the name
 // %#v and the notice for an unknown verb print.
 func (n Numeric) FormatAs(f fmt.State, verb rune, name string) {
-	var x f32
+	var x f256
 	n.unpack(&x)
 	format(f, verb, x[:], name)
 }

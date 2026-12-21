@@ -41,9 +41,9 @@ func TestSignificantDigits(t *testing.T) {
 		{"-<1", 0, 0},
 	}
 	for _, tt := range tests {
-		n, w := Numeric24MustFromString(tt.in), MustFromString(tt.in)
+		n, w := N192MustFromString(tt.in), MustFromString(tt.in)
 		if n.Precision() != tt.precision || n.Scale() != tt.scale {
-			t.Errorf("Numeric24 %s: precision %d, scale %d; want %d, %d", tt.in, n.Precision(), n.Scale(), tt.precision, tt.scale)
+			t.Errorf("N192 %s: precision %d, scale %d; want %d, %d", tt.in, n.Precision(), n.Scale(), tt.precision, tt.scale)
 		}
 		if w.Precision() != tt.precision || w.Scale() != tt.scale {
 			t.Errorf("Numeric %s: precision %d, scale %d; want %d, %d", tt.in, w.Precision(), w.Scale(), tt.precision, tt.scale)
@@ -92,11 +92,11 @@ func TestRoundSignificant(t *testing.T) {
 		{"~~0.999999999999999999999999999999999999", 8, RoundHalfEven, "~~1"},
 	}
 	for _, tt := range tests {
-		if got := Numeric24MustFromString(tt.in).RoundSignificant(tt.digits, tt.mode).String(); got != kind24.sub(tt.want) {
-			t.Errorf("Numeric24 (%s).RoundSignificant(%d, %s) = %s, want %s", tt.in, tt.digits, tt.mode, got, kind24.sub(tt.want))
+		if got := N192MustFromString(tt.in).RoundSignificant(tt.digits, tt.mode).String(); got != kind192.sub(tt.want) {
+			t.Errorf("N192 (%s).RoundSignificant(%d, %s) = %s, want %s", tt.in, tt.digits, tt.mode, got, kind192.sub(tt.want))
 		}
-		if got := MustFromString(tt.in).RoundSignificant(tt.digits, tt.mode).String(); got != kind32.sub(tt.want) {
-			t.Errorf("Numeric (%s).RoundSignificant(%d, %s) = %s, want %s", tt.in, tt.digits, tt.mode, got, kind32.sub(tt.want))
+		if got := MustFromString(tt.in).RoundSignificant(tt.digits, tt.mode).String(); got != kind256.sub(tt.want) {
+			t.Errorf("Numeric (%s).RoundSignificant(%d, %s) = %s, want %s", tt.in, tt.digits, tt.mode, got, kind256.sub(tt.want))
 		}
 	}
 	// Rounding to a unit beyond the top of the range carries out of it.
@@ -109,8 +109,8 @@ func TestRoundSignificant(t *testing.T) {
 // values against the printed digits, which are counted independently, and
 // against Round at the place the count gives.
 func TestSignificantDigitsAgainstText(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testSignificantDigits(t, kind24, soak(20_000)) })
-	t.Run("Numeric", func(t *testing.T) { testSignificantDigits(t, kind32, soak(20_000)) })
+	t.Run("N192", func(t *testing.T) { testSignificantDigits(t, kind192, soak(20_000)) })
+	t.Run("Numeric", func(t *testing.T) { testSignificantDigits(t, kind256, soak(20_000)) })
 }
 
 func testSignificantDigits[T digits[T]](t *testing.T, k kind[T], n int) {

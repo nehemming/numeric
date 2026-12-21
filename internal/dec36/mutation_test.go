@@ -72,7 +72,7 @@ func TestMutationKillOverflowScaledByLargeValueWide(t *testing.T) {
 }
 
 func TestMutationKillOverflowScaledByLargeValue(t *testing.T) {
-	run(t, testMutationKillOverflowScaledByLargeValue[Numeric24], testMutationKillOverflowScaledByLargeValue[Numeric])
+	run(t, testMutationKillOverflowScaledByLargeValue[N192], testMutationKillOverflowScaledByLargeValue[Numeric])
 }
 
 // UnmarshalJSON called directly, as a decoder other than encoding/json might,
@@ -92,8 +92,8 @@ func TestMutationKillJSONEscapes(t *testing.T) {
 		{`"1\u00452"`, "100"},
 	}
 	for _, tc := range good {
-		var n Numeric24
-		if err := n.UnmarshalJSON([]byte(tc.in)); err != nil || n != Numeric24MustFromString(tc.want) {
+		var n N192
+		if err := n.UnmarshalJSON([]byte(tc.in)); err != nil || n != N192MustFromString(tc.want) {
 			t.Errorf("UnmarshalJSON(%s) = %s, %v; want %s", tc.in, n, err, tc.want)
 		}
 	}
@@ -111,12 +111,12 @@ func TestMutationKillJSONEscapes(t *testing.T) {
 	for _, in := range bad {
 		data := []byte(in)
 		data = slices.Clip(data) // nothing readable past the end
-		n := Numeric24FromInt(7)
+		n := N192FromInt(7)
 		err := n.UnmarshalJSON(data)
 		if !errors.Is(err, ErrParseFormatNumeric) {
 			t.Errorf("UnmarshalJSON(%s) error = %v, want one wrapping ErrParseFormatNumeric", in, err)
 		}
-		if n != Numeric24FromInt(7) {
+		if n != N192FromInt(7) {
 			t.Errorf("UnmarshalJSON(%s) changed the receiver to %s", in, n)
 		}
 	}
@@ -144,7 +144,7 @@ func TestMutationKillAvgCountAboveOneLimb(t *testing.T) {
 		var s wideSum
 		x := MustFromString(tc.x).limbs()
 		s.add(x[:])
-		var zl f32
+		var zl f256
 		s.avg(zl[:], int(tc.count))
 		z := zl.pack()
 		if got := z.String(); got != tc.want {
@@ -172,7 +172,7 @@ func TestMutationKillPowBoundsStraddleWideLimit(t *testing.T) {
 		{"2.610157215682536785339580652991155333", 108},
 		{"2.166810320805334472250384452926572929", 134},
 	} {
-		if got := Numeric24MustFromString(tc.x).Pow(-tc.e).String(); got != "~0" {
+		if got := N192MustFromString(tc.x).Pow(-tc.e).String(); got != "~0" {
 			t.Errorf("Numeric Pow(%s, %d) = %s, want ~0", tc.x, -tc.e, got)
 		}
 		if got := MustFromString(tc.x).Pow(-tc.e).String(); got != "~0" {
@@ -213,7 +213,7 @@ func TestMutationKillPowRecipExactUpperBound(t *testing.T) {
 		{"1.842015749320193302889911416789903611", -3, "~0.159999999999999999999999999999999999"},
 		{"1.581138830084189665999446772216359267", -4, "~0.159999999999999999999999999999999999"},
 	} {
-		if got := Numeric24MustFromString(tc.x).Pow(tc.e).String(); got != tc.want {
+		if got := N192MustFromString(tc.x).Pow(tc.e).String(); got != tc.want {
 			t.Errorf("Numeric Pow(%s, %d) = %s, want %s", tc.x, tc.e, got, tc.want)
 		}
 		if got := MustFromString(tc.x).Pow(tc.e).String(); got != tc.want {
@@ -261,7 +261,7 @@ func testMutationKillSpecialOperands[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestMutationKillSpecialOperands(t *testing.T) {
-	run(t, testMutationKillSpecialOperands[Numeric24], testMutationKillSpecialOperands[Numeric])
+	run(t, testMutationKillSpecialOperands[N192], testMutationKillSpecialOperands[Numeric])
 }
 
 // divWide at its full width with a quotient digit that is estimated one too
@@ -310,7 +310,7 @@ func TestMutationKillPowUpperBoundPastMax(t *testing.T) {
 		{"3.383855153428234082473783616745620300", 34, "~999999999999999999.99999999999999999986417632601734512"},
 		{"1.823348000868441165871640818221622013", 69, "~999999999999999999.999999999999999998355348420852119544"},
 	} {
-		if got := Numeric24MustFromString(tc.x).Pow(tc.e).String(); got != tc.want {
+		if got := N192MustFromString(tc.x).Pow(tc.e).String(); got != tc.want {
 			t.Errorf("Numeric Pow(%s, %d) = %s, want %s", tc.x, tc.e, got, tc.want)
 		}
 	}
@@ -343,14 +343,14 @@ func TestMutationKillPowSingleTruncation(t *testing.T) {
 		{"3.000000000000000000000000000000000007", "9.000000000000000000000000000000000042"},
 		{"0.999999999999999999999999999999999999", "0.999999999999999999999999999999999998"},
 	} {
-		x24, x := Numeric24MustFromString(tc.x), MustFromString(tc.x)
-		l24, l := x24.limbs(), x.limbs()
-		var zl24 f24
-		var zl f32
+		x192, x := N192MustFromString(tc.x), MustFromString(tc.x)
+		l192, l := x192.limbs(), x.limbs()
+		var zl192 f192
+		var zl f256
 		work := make([]uint32, 5*(wideWhole+fracLimbs))
-		st := powTry(zl24[:], l24[:], 2, false, fracLimbs, work)
-		if z24 := zl24.pack(); st != powInexact || z24.String() != tc.want {
-			t.Errorf("Numeric24 powTry(%s^2) = %s, status %d; want %s, inexact", tc.x, z24, st, tc.want)
+		st := powTry(zl192[:], l192[:], 2, false, fracLimbs, work)
+		if z192 := zl192.pack(); st != powInexact || z192.String() != tc.want {
+			t.Errorf("N192 powTry(%s^2) = %s, status %d; want %s, inexact", tc.x, z192, st, tc.want)
 		}
 		clear(work)
 		st = powTry(zl[:], l[:], 2, false, fracLimbs, work)
@@ -421,18 +421,18 @@ func testMutationKillParse[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestMutationKillParse(t *testing.T) {
-	run(t, testMutationKillParse[Numeric24], testMutationKillParse[Numeric])
+	run(t, testMutationKillParse[N192], testMutationKillParse[Numeric])
 }
 
 // The text of a parse error: how much of the input is echoed, and how the
 // offending byte is described.
 func TestMutationKillParseErrorText(t *testing.T) {
 	whole := strings.Repeat("x", maxErrorEcho)
-	_, err := Numeric24FromString(whole)
+	_, err := N192FromString(whole)
 	if err == nil || !strings.HasSuffix(err.Error(), ": "+strconv.Quote(whole)) {
 		t.Errorf("input of exactly maxErrorEcho bytes: error %v does not echo it whole", err)
 	}
-	_, err = Numeric24FromString(whole + "y")
+	_, err = N192FromString(whole + "y")
 	if want := ": " + strconv.Quote(whole) + "... (" + strconv.Itoa(maxErrorEcho+1) + " bytes)"; err == nil || !strings.HasSuffix(err.Error(), want) {
 		t.Errorf("input one byte longer: error %v does not end in %s", err, want)
 	}
@@ -443,9 +443,9 @@ func TestMutationKillParseErrorText(t *testing.T) {
 		{"\xff", "byte 0xff"},
 		{"1e5x", `invalid character: 'x'`},
 	} {
-		_, err := Numeric24FromString(tc.in)
+		_, err := N192FromString(tc.in)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
-			t.Errorf("Numeric24FromString(%q): error %v does not contain %s", tc.in, err, tc.want)
+			t.Errorf("N192FromString(%q): error %v does not contain %s", tc.in, err, tc.want)
 		}
 	}
 }
@@ -462,7 +462,7 @@ func TestMutationKillLongestTextAllocations(t *testing.T) {
 	if SkipAllocationTests() {
 		t.Skip("allocation counts are not meaningful under coverage or the race detector")
 	}
-	short := Numeric24MustFromString("-1.5")
+	short := N192MustFromString("-1.5")
 	var out []byte
 	runAllocs(t, []allocCase{
 		{"String of the longest value", 1, func() { allocInt = len(v.String()) }},
@@ -542,18 +542,18 @@ func TestMutationKillInt64Beyond64Bits(t *testing.T) {
 // UnmarshalBinary must reject a flag bit on every limb that has no flag, not
 // only the last, and name the length it wants.
 func TestMutationKillBinaryFlagBits(t *testing.T) {
-	bin, _ := Numeric24MustFromString("-1.5").MarshalBinary()
+	bin, _ := N192MustFromString("-1.5").MarshalBinary()
 	for limb := 4; limb < len(bin)/4; limb++ {
 		data := append([]byte(nil), bin...)
 		data[4*limb] |= 0x80
-		n := Numeric24FromInt(7)
-		if err := n.UnmarshalBinary(data); !errors.Is(err, ErrInvalidBinary) || n != Numeric24FromInt(7) {
+		n := N192FromInt(7)
+		if err := n.UnmarshalBinary(data); !errors.Is(err, ErrInvalidBinary) || n != N192FromInt(7) {
 			t.Errorf("Numeric: flag bit on limb %d: got %s, %v; want ErrInvalidBinary and no change", limb, n, err)
 		}
 	}
-	bin32, _ := MustFromString("-1.5").MarshalBinary()
-	for limb := 4; limb < len(bin32)/4; limb++ {
-		data := append([]byte(nil), bin32...)
+	bin256, _ := MustFromString("-1.5").MarshalBinary()
+	for limb := 4; limb < len(bin256)/4; limb++ {
+		data := append([]byte(nil), bin256...)
 		data[4*limb] |= 0x80
 		n := FromInt(7)
 		if err := n.UnmarshalBinary(data); !errors.Is(err, ErrInvalidBinary) || n != FromInt(7) {
@@ -561,12 +561,12 @@ func TestMutationKillBinaryFlagBits(t *testing.T) {
 		}
 	}
 
-	var n Numeric24
+	var n N192
 	if err := n.UnmarshalBinary(bin[:5]); err == nil || !strings.Contains(err.Error(), "got 5 bytes, want 24") {
 		t.Errorf("short input: error %v, want it to say got 5 bytes, want 24", err)
 	}
-	var n32 Numeric
-	if err := n32.UnmarshalBinary(bin); err == nil || !strings.Contains(err.Error(), "got 24 bytes, want 32") {
+	var v256 Numeric
+	if err := v256.UnmarshalBinary(bin); err == nil || !strings.Contains(err.Error(), "got 24 bytes, want 32") {
 		t.Errorf("Numeric encoding given to Numeric: error %v, want it to say got 24 bytes, want 32", err)
 	}
 }
@@ -576,7 +576,7 @@ func TestMutationKillBinaryFlagBits(t *testing.T) {
 // more than nine and with 37 decimals, and %f of a value that rounds out of
 // range.
 func TestMutationKillFormat(t *testing.T) {
-	limit := kind24.max()
+	limit := kind192.max()
 	tests := []struct{ format, in, want string }{
 		// The '0' flag pads with zeros only under the numeric verbs.
 		{"%06v", "1.5", "   1.5"},
@@ -613,7 +613,7 @@ func TestMutationKillFormat(t *testing.T) {
 		{"%22.0f", limit, "   1000000000000000000"},
 	}
 	for _, tc := range tests {
-		if got := fmt.Sprintf(tc.format, Numeric24MustFromString(tc.in)); got != tc.want {
+		if got := fmt.Sprintf(tc.format, N192MustFromString(tc.in)); got != tc.want {
 			t.Errorf("Sprintf(%q, %s) = %q, want %q", tc.format, tc.in, got, tc.want)
 		}
 	}
@@ -661,7 +661,7 @@ func testMutationKillQuantizeFlagLimbsCancelled[T num[T]](t *testing.T, k kind[T
 }
 
 func TestMutationKillQuantizeFlagLimbsCancelled(t *testing.T) {
-	run(t, testMutationKillQuantizeFlagLimbsCancelled[Numeric24], testMutationKillQuantizeFlagLimbsCancelled[Numeric])
+	run(t, testMutationKillQuantizeFlagLimbsCancelled[N192], testMutationKillQuantizeFlagLimbsCancelled[Numeric])
 }
 
 // DivRem with flags on either operand: which operand each flag of the result
@@ -691,7 +691,7 @@ func testMutationKillDivRemFlags[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestMutationKillDivRemFlags(t *testing.T) {
-	run(t, testMutationKillDivRemFlags[Numeric24], testMutationKillDivRemFlags[Numeric])
+	run(t, testMutationKillDivRemFlags[N192], testMutationKillDivRemFlags[Numeric])
 }
 
 // Rounding corners: a unit one place above the top digit, where the half-way
@@ -740,7 +740,7 @@ func testMutationKillRoundCorners[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestMutationKillRoundCorners(t *testing.T) {
-	run(t, testMutationKillRoundCorners[Numeric24], testMutationKillRoundCorners[Numeric])
+	run(t, testMutationKillRoundCorners[N192], testMutationKillRoundCorners[Numeric])
 }
 
 // Quantize with special operands: the sign and the inexact mark of the
@@ -777,7 +777,7 @@ func testMutationKillQuantizeSpecial[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestMutationKillQuantizeSpecial(t *testing.T) {
-	run(t, testMutationKillQuantizeSpecial[Numeric24], testMutationKillQuantizeSpecial[Numeric])
+	run(t, testMutationKillQuantizeSpecial[N192], testMutationKillQuantizeSpecial[Numeric])
 }
 
 // Float64 of a value too small for the nine-decimal shortcut must not take
@@ -795,8 +795,8 @@ func TestMutationKillFloat64TinyValues(t *testing.T) {
 		if got := MustFromString(in).Float64(); got != want {
 			t.Errorf("Numeric(%s).Float64() = %v, want %v", in, got, want)
 		}
-		if got := Numeric24MustFromString(in).Float64(); got != want {
-			t.Errorf("Numeric24(%s).Float64() = %v, want %v", in, got, want)
+		if got := N192MustFromString(in).Float64(); got != want {
+			t.Errorf("N192(%s).Float64() = %v, want %v", in, got, want)
 		}
 	}
 }
@@ -807,8 +807,8 @@ func TestMutationKillFloat64TinyValues(t *testing.T) {
 // The error from the strict parsers says why the text was refused, and
 // echoes it under the same limit as every other parse error.
 func TestMutationKillStrictErrorText(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testStrictErrorText(t, kind24) })
-	t.Run("Numeric", func(t *testing.T) { testStrictErrorText(t, kind32) })
+	t.Run("N192", func(t *testing.T) { testStrictErrorText(t, kind192) })
+	t.Run("Numeric", func(t *testing.T) { testStrictErrorText(t, kind256) })
 }
 
 func testStrictErrorText[T num[T]](t *testing.T, k kind[T]) {
@@ -884,25 +884,25 @@ func TestMutationKillAppendAndJSONAllocations(t *testing.T) {
 		t.Skip("allocation counts are not meaningful under coverage or the race detector")
 	}
 	wide := MustFromString("-123456789012345678901234567890123456.123456789012345678901234567890123456")
-	narrow := Numeric24MustFromString("-123456789012345678.123456789012345678901234567890123456")
+	narrow := N192MustFromString("-123456789012345678.123456789012345678901234567890123456")
 	long := []byte(`"` + strings.Repeat("0", 200) + `12.5"`)
 	var out []byte
 	var n Numeric
-	var n24 Numeric24
+	var v192 N192
 	var err error
 	runAllocs(t, []allocCase{
 		{"AppendBinary to nil", 1, func() { out, _ = wide.AppendBinary(nil) }},
-		{"Numeric24 AppendBinary to nil", 1, func() { out, _ = narrow.AppendBinary(nil) }},
+		{"N192 AppendBinary to nil", 1, func() { out, _ = narrow.AppendBinary(nil) }},
 		{"UnmarshalJSON of 206 bytes without escapes", 0, func() { err = n.UnmarshalJSON(long) }},
-		{"Numeric24 UnmarshalJSON of 206 bytes without escapes", 0, func() { err = n24.UnmarshalJSON(long) }},
+		{"N192 UnmarshalJSON of 206 bytes without escapes", 0, func() { err = v192.UnmarshalJSON(long) }},
 	})
-	if err != nil || n.String() != "12.5" || n24.String() != "12.5" || len(out) != 24 {
-		t.Errorf("read %s and %s, %v; wrote %d bytes", n, n24, err, len(out))
+	if err != nil || n.String() != "12.5" || v192.String() != "12.5" || len(out) != 24 {
+		t.Errorf("read %s and %s, %v; wrote %d bytes", n, v192, err, len(out))
 	}
 	// The marshalers return a slice of exactly the size of what they wrote.
 	for name, b := range map[string][]byte{
-		"Numeric.MarshalBinary":   must(wide.MarshalBinary()),
-		"Numeric24.MarshalBinary": must(narrow.MarshalBinary()),
+		"Numeric.MarshalBinary": must(wide.MarshalBinary()),
+		"N192.MarshalBinary":    must(narrow.MarshalBinary()),
 	} {
 		if cap(b) != len(b) {
 			t.Errorf("%s returned %d bytes in a slice with room for %d", name, len(b), cap(b))
@@ -942,8 +942,8 @@ func TestMutationKillJSONEscapeErrors(t *testing.T) {
 		{`"1\b2"`, ErrInvalidCharacter},
 	} {
 		var n Numeric
-		var n24 Numeric24
-		for _, err := range []error{n.UnmarshalJSON([]byte(tc.json)), n24.UnmarshalJSON([]byte(tc.json))} {
+		var v192 N192
+		for _, err := range []error{n.UnmarshalJSON([]byte(tc.json)), v192.UnmarshalJSON([]byte(tc.json))} {
 			if !errors.Is(err, tc.want) || !errors.Is(err, ErrParseFormatNumeric) {
 				t.Errorf("UnmarshalJSON(%s): %v, want %v", tc.json, err, tc.want)
 			}

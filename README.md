@@ -420,11 +420,11 @@ _, err = db.Exec(q, sqln128.NumericVal{Numeric: a.Div(b)}.OrNull())   // NULL if
 ```
 
 ```go
-level := &pb.Level{Price: nproto.New(price)}
-level.Quote, err = nproto.NewDecimal(quote) // error if quote is not an exact number
+level := &pb.Level{Price: nproto.NewN256(price)}
+level.Quote, err = nproto.NewDecimalN256(quote) // error if quote is not an exact number
 
-price, err := level.GetPrice().AsNumeric()
-quote, err := nproto.FromDecimal(level.GetQuote())
+price, err := level.GetPrice().AsN256()
+quote, err := nproto.FromDecimalN256(level.GetQuote())
 ```
 
 ---

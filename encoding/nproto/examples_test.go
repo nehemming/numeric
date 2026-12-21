@@ -12,14 +12,14 @@ import (
 
 // A value goes into a binary message, over the wire and back, with nothing
 // lost.
-func ExampleNew() {
+func ExampleNewN256() {
 	price, _ := numeric.Parse("101.25")
 
-	wire, _ := proto.Marshal(nproto.New(price))
+	wire, _ := proto.Marshal(nproto.NewN256(price))
 
-	var msg nproto.Numeric
+	var msg nproto.N256
 	_ = proto.Unmarshal(wire, &msg)
-	back, err := msg.AsNumeric()
+	back, err := msg.AsN256()
 
 	fmt.Println(len(wire), "bytes on the wire")
 	fmt.Println(back, err)
@@ -29,11 +29,11 @@ func ExampleNew() {
 }
 
 // The binary form keeps the marks of a value that is not an ordinary number,
-// so a nil error from AsNumeric does not mean the value is one.
-func ExampleNumeric_AsNumeric() {
+// so a nil error from AsN256 does not mean the value is one.
+func ExampleN256_AsN256() {
 	third := numeric.FromInt(1).Div(numeric.FromInt(3))
 
-	back, err := nproto.New(third).AsNumeric()
+	back, err := nproto.NewN256(third).AsN256()
 
 	fmt.Println(back, err)
 	fmt.Println("exact:", back.IsExact())
@@ -43,10 +43,10 @@ func ExampleNumeric_AsNumeric() {
 }
 
 // A message field that was never set is nil, and reads as zero.
-func ExampleNumeric_AsNumeric_absent() {
-	var absent *nproto.Numeric
+func ExampleN256_AsN256_absent() {
+	var absent *nproto.N256
 
-	n, err := absent.AsNumeric()
+	n, err := absent.AsN256()
 
 	fmt.Println(n, err)
 	// Output:
@@ -54,11 +54,11 @@ func ExampleNumeric_AsNumeric_absent() {
 }
 
 // Set refills a message that is sent again and again, without allocating.
-func ExampleNumeric_Set() {
-	var msg nproto.Numeric
+func ExampleN256_Set() {
+	var msg nproto.N256
 	for _, price := range []int64{100, 101, 102} {
 		msg.Set(numeric.FromInt(price))
-		n, _ := msg.AsNumeric()
+		n, _ := msg.AsN256()
 		fmt.Println(n)
 	}
 	// Output:
@@ -67,14 +67,14 @@ func ExampleNumeric_Set() {
 	// 102
 }
 
-// Numeric24 is the 24-byte type. A field can later be widened to Numeric:
+// N192 is the 24-byte type. A field can later be widened to Numeric:
 // the wider reader accepts what the narrower writer sent.
-func ExampleNew24() {
-	wire, _ := proto.Marshal(nproto.New24(numeric.N192FromInt(42)))
+func ExampleNewN192() {
+	wire, _ := proto.Marshal(nproto.NewN192(numeric.N192FromInt(42)))
 
-	var wide nproto.Numeric
+	var wide nproto.N256
 	_ = proto.Unmarshal(wire, &wide)
-	n, err := wide.AsNumeric()
+	n, err := wide.AsN256()
 
 	fmt.Println(len(wire), "bytes on the wire")
 	fmt.Println(n, err)
@@ -84,10 +84,10 @@ func ExampleNew24() {
 }
 
 // google.type.Decimal holds the number as text any language can read.
-func ExampleNewDecimal() {
+func ExampleNewDecimalN256() {
 	price, _ := numeric.Parse("-1234.50")
 
-	d, err := nproto.NewDecimal(price)
+	d, err := nproto.NewDecimalN256(price)
 
 	fmt.Printf("%q %v\n", d.GetValue(), err)
 	// Output:
@@ -96,21 +96,21 @@ func ExampleNewDecimal() {
 
 // A Decimal can only say a plain number, so a value that is not one is
 // refused.
-func ExampleNewDecimal_notExact() {
+func ExampleNewDecimalN256_notExact() {
 	third := numeric.FromInt(1).Div(numeric.FromInt(3))
 
-	d, err := nproto.NewDecimal(third)
+	d, err := nproto.NewDecimalN256(third)
 
 	fmt.Println(d == nil, errors.Is(err, numeric.ErrNotExact))
 	// Output:
 	// true true
 }
 
-// FromDecimal accepts every form of text a Decimal allows, and only a value
+// FromDecimalN256 accepts every form of text a Decimal allows, and only a value
 // the type holds exactly.
-func ExampleFromDecimal() {
+func ExampleFromDecimalN256() {
 	for _, text := range []string{"2.5", "+2.5E+8", ".5", "", "1e-40", "12,5"} {
-		n, err := nproto.FromDecimal(&decimal.Decimal{Value: text})
+		n, err := nproto.FromDecimalN256(&decimal.Decimal{Value: text})
 		switch {
 		case errors.Is(err, numeric.ErrNotExact):
 			fmt.Printf("%-10q not held exactly\n", text)
@@ -129,12 +129,12 @@ func ExampleFromDecimal() {
 	// "12,5"     not a number
 }
 
-// FromDecimal24 reads into the narrower type, whose whole part has 18 digits.
-func ExampleFromDecimal24() {
-	_, err := nproto.FromDecimal24(&decimal.Decimal{Value: "1e18"})
+// FromDecimalN192 reads into the narrower type, whose whole part has 18 digits.
+func ExampleFromDecimalN192() {
+	_, err := nproto.FromDecimalN192(&decimal.Decimal{Value: "1e18"})
 	fmt.Println(errors.Is(err, numeric.ErrNotExact))
 
-	n, err := nproto.FromDecimal24(&decimal.Decimal{Value: "1e17"})
+	n, err := nproto.FromDecimalN192(&decimal.Decimal{Value: "1e17"})
 	fmt.Println(n, err)
 	// Output:
 	// true

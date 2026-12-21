@@ -12,14 +12,14 @@ import (
 	"testing"
 )
 
-// Every test here runs against both Numeric24 and Numeric through the generic
+// Every test here runs against both N192 and Numeric through the generic
 // helpers in oracle_test.go. Where the two differ only in range, the expected
 // text uses MAX for the largest value the type can hold.
 
 // run executes a test body once per type.
-func run(t *testing.T, f24 func(*testing.T, kind[Numeric24]), f32 func(*testing.T, kind[Numeric])) {
-	t.Run(kind24.name, func(t *testing.T) { f24(t, kind24) })
-	t.Run(kind32.name, func(t *testing.T) { f32(t, kind32) })
+func run(t *testing.T, f192 func(*testing.T, kind[N192]), f256 func(*testing.T, kind[Numeric])) {
+	t.Run(kind192.name, func(t *testing.T) { f192(t, kind192) })
+	t.Run(kind256.name, func(t *testing.T) { f256(t, kind256) })
 }
 
 // max returns the text of the largest value of the type.
@@ -30,11 +30,11 @@ func (k kind[T]) max() string {
 // sub replaces MAX in an expectation with the type's largest value.
 func (k kind[T]) sub(s string) string { return strings.ReplaceAll(s, "MAX", k.max()) }
 
-func (k kind[T]) is32() bool { return k.wholeDigits == 36 }
+func (k kind[T]) is256() bool { return k.wholeDigits == 36 }
 
 func testParse[T num[T]](t *testing.T, k kind[T]) {
-	// want32 is given only where Numeric's wider range changes the answer.
-	tests := []struct{ in, want, want32 string }{
+	// want256 is given only where Numeric's wider range changes the answer.
+	tests := []struct{ in, want, want256 string }{
 		{"0", "0", ""},
 		{"-0", "0", ""},
 		{"+0", "0", ""},
@@ -102,8 +102,8 @@ func testParse[T num[T]](t *testing.T, k kind[T]) {
 	}
 	for _, tc := range tests {
 		want := tc.want
-		if k.is32() && tc.want32 != "" {
-			want = tc.want32
+		if k.is256() && tc.want256 != "" {
+			want = tc.want256
 		}
 		want = k.sub(want)
 		// The 123456789e-50 case is written long-hand above only to make the
@@ -133,7 +133,7 @@ func abbreviate(s string) string {
 	return s
 }
 
-func TestParse(t *testing.T) { run(t, testParse[Numeric24], testParse[Numeric]) }
+func TestParse(t *testing.T) { run(t, testParse[N192], testParse[Numeric]) }
 
 func testParseErrors[T num[T]](t *testing.T, k kind[T]) {
 	tests := []struct {
@@ -197,7 +197,7 @@ func testParseErrors[T num[T]](t *testing.T, k kind[T]) {
 	}
 }
 
-func TestParseErrors(t *testing.T) { run(t, testParseErrors[Numeric24], testParseErrors[Numeric]) }
+func TestParseErrors(t *testing.T) { run(t, testParseErrors[N192], testParseErrors[Numeric]) }
 
 // TestParseHostileInput checks the parser against input built to hurt it:
 // it must neither panic nor let a huge rejected input balloon the error.
@@ -215,21 +215,21 @@ func TestParseHostileInput(t *testing.T) {
 		strings.Repeat("e", 1000),
 		"\x00\xff\xfe",
 	} {
-		n, err := Numeric24FromString(in)
+		n, err := N192FromString(in)
 		if err != nil && len(err.Error()) > 4*maxErrorEcho+200 {
 			t.Errorf("error for %d-byte input is %d bytes long", len(in), len(err.Error()))
 		}
 		_ = n.String()
-		n32, _ := FromString(in)
-		_ = n32.String()
+		v256, _ := FromString(in)
+		_ = v256.String()
 	}
 
-	_, err := Numeric24FromString(huge + "x")
+	_, err := N192FromString(huge + "x")
 	if err == nil || !strings.Contains(err.Error(), "bytes)") {
 		t.Errorf("long invalid input: error %v does not report its truncation", err)
 	}
 	// Control characters in the input must be escaped, not echoed raw.
-	_, err = Numeric24FromString("1\n2")
+	_, err = N192FromString("1\n2")
 	if err == nil || strings.Contains(err.Error(), "\n") {
 		t.Errorf("error %q contains a raw newline", err)
 	}
@@ -427,11 +427,11 @@ func testSpecialArithmetic[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestSpecialArithmetic(t *testing.T) {
-	run(t, testSpecialArithmetic[Numeric24], testSpecialArithmetic[Numeric])
+	run(t, testSpecialArithmetic[N192], testSpecialArithmetic[Numeric])
 }
 
 func testDivRem[T num[T]](t *testing.T, k kind[T]) {
-	tests := []struct{ x, y, q, r, q32 string }{
+	tests := []struct{ x, y, q, r, q256 string }{
 		{"7", "2", "3", "1", ""},
 		{"-7", "2", "-3", "-1", ""},
 		{"7", "-2", "-3", "1", ""},
@@ -466,8 +466,8 @@ func testDivRem[T num[T]](t *testing.T, k kind[T]) {
 	}
 	for _, tc := range tests {
 		wantQ := tc.q
-		if k.is32() && tc.q32 != "" {
-			wantQ = tc.q32
+		if k.is256() && tc.q256 != "" {
+			wantQ = tc.q256
 		}
 		q, r := k.must(t, tc.x).DivRem(k.must(t, tc.y))
 		if q.String() != k.sub(wantQ) || r.String() != k.sub(tc.r) {
@@ -476,15 +476,15 @@ func testDivRem[T num[T]](t *testing.T, k kind[T]) {
 	}
 }
 
-func TestDivRem(t *testing.T) { run(t, testDivRem[Numeric24], testDivRem[Numeric]) }
+func TestDivRem(t *testing.T) { run(t, testDivRem[N192], testDivRem[Numeric]) }
 
 func testRound[T num[T]](t *testing.T, k kind[T]) {
 	tests := []struct {
-		in     string
-		places int
-		mode   RoundMode
-		want   string
-		want32 string
+		in      string
+		places  int
+		mode    RoundMode
+		want    string
+		want256 string
 	}{
 		{"123.987", 0, RoundTowards, "123", ""},
 		{"-123.987", 0, RoundTowards, "-123", ""},
@@ -627,8 +627,8 @@ func testRound[T num[T]](t *testing.T, k kind[T]) {
 	}
 	for _, tc := range tests {
 		want := tc.want
-		if k.is32() && tc.want32 != "" {
-			want = tc.want32
+		if k.is256() && tc.want256 != "" {
+			want = tc.want256
 		}
 		got := k.must(t, k.sub(tc.in)).Round(tc.places, tc.mode)
 		if got.String() != k.sub(want) {
@@ -641,7 +641,7 @@ func testRound[T num[T]](t *testing.T, k kind[T]) {
 	}
 }
 
-func TestRound(t *testing.T) { run(t, testRound[Numeric24], testRound[Numeric]) }
+func TestRound(t *testing.T) { run(t, testRound[N192], testRound[Numeric]) }
 
 func TestRoundHelpers(t *testing.T) {
 	tests := []struct{ in, trunc0, trunc2, floor, ceil string }{
@@ -654,12 +654,12 @@ func TestRoundHelpers(t *testing.T) {
 		{"NaN", "NaN", "NaN", "NaN", "NaN"},
 	}
 	for _, tc := range tests {
-		n, n32 := Numeric24MustFromString(tc.in), MustFromString(tc.in)
+		n, v256 := N192MustFromString(tc.in), MustFromString(tc.in)
 		got := []string{n.Truncate(0).String(), n.Truncate(2).String(), n.Floor().String(), n.Ceil().String()}
-		got32 := []string{n32.Truncate(0).String(), n32.Truncate(2).String(), n32.Floor().String(), n32.Ceil().String()}
+		got256 := []string{v256.Truncate(0).String(), v256.Truncate(2).String(), v256.Floor().String(), v256.Ceil().String()}
 		want := []string{tc.trunc0, tc.trunc2, tc.floor, tc.ceil}
-		if !slices.Equal(got, want) || !slices.Equal(got32, want) {
-			t.Errorf("%s: truncate/floor/ceil = %v and %v, want %v", tc.in, got, got32, want)
+		if !slices.Equal(got, want) || !slices.Equal(got256, want) {
+			t.Errorf("%s: truncate/floor/ceil = %v and %v, want %v", tc.in, got, got256, want)
 		}
 	}
 }
@@ -739,7 +739,7 @@ func testQuantize[T num[T]](t *testing.T, k kind[T]) {
 	}
 }
 
-func TestQuantize(t *testing.T) { run(t, testQuantize[Numeric24], testQuantize[Numeric]) }
+func TestQuantize(t *testing.T) { run(t, testQuantize[N192], testQuantize[Numeric]) }
 
 func testCompare[T num[T]](t *testing.T, k kind[T]) {
 	// Strictly ascending under Cmp, with NaN first.
@@ -785,10 +785,10 @@ func testCompare[T num[T]](t *testing.T, k kind[T]) {
 	}
 }
 
-func TestCompare(t *testing.T) { run(t, testCompare[Numeric24], testCompare[Numeric]) }
+func TestCompare(t *testing.T) { run(t, testCompare[N192], testCompare[Numeric]) }
 
 func TestComparisonPredicates(t *testing.T) {
-	one, two, nan := Numeric24FromInt(1), Numeric24FromInt(2), Numeric24NaN()
+	one, two, nan := N192FromInt(1), N192FromInt(2), N192NaN()
 	checks := []struct {
 		name string
 		got  bool
@@ -873,17 +873,17 @@ func isIntegerOf(v any) bool {
 }
 
 func TestPredicates(t *testing.T) {
-	run(t, testPredicates[Numeric24], testPredicates[Numeric])
+	run(t, testPredicates[N192], testPredicates[Numeric])
 
 	for _, tc := range []struct {
 		in       string
 		neg, pos bool
 	}{{"-1", true, false}, {"1", false, true}, {"0", false, false}, {"NaN", false, false}, {"~-0", false, false}} {
-		n, n32 := Numeric24MustFromString(tc.in), MustFromString(tc.in)
-		if n.IsNegative() != tc.neg || n.IsPositive() != tc.pos || n32.IsNegative() != tc.neg || n32.IsPositive() != tc.pos {
+		n, v256 := N192MustFromString(tc.in), MustFromString(tc.in)
+		if n.IsNegative() != tc.neg || n.IsPositive() != tc.pos || v256.IsNegative() != tc.neg || v256.IsPositive() != tc.pos {
 			t.Errorf("%s: IsNegative/IsPositive wrong", tc.in)
 		}
-		if n.IsUnderOverNaN() == n.IsExact() || n32.IsUnderOverNaN() == n32.IsExact() {
+		if n.IsUnderOverNaN() == n.IsExact() || v256.IsUnderOverNaN() == v256.IsExact() {
 			t.Errorf("%s: IsUnderOverNaN should be the opposite of IsExact", tc.in)
 		}
 	}
@@ -899,55 +899,55 @@ func TestNegAbs(t *testing.T) {
 		{"NaN", "NaN", "NaN"},
 	}
 	for _, tc := range tests {
-		n, n32 := Numeric24MustFromString(tc.in), MustFromString(tc.in)
+		n, v256 := N192MustFromString(tc.in), MustFromString(tc.in)
 		if n.Neg().String() != tc.neg || n.Abs().String() != tc.abs {
-			t.Errorf("Numeric24 %s: neg %s abs %s", tc.in, n.Neg(), n.Abs())
+			t.Errorf("N192 %s: neg %s abs %s", tc.in, n.Neg(), n.Abs())
 		}
-		if n32.Neg().String() != tc.neg || n32.Abs().String() != tc.abs {
-			t.Errorf("Numeric %s: neg %s abs %s", tc.in, n32.Neg(), n32.Abs())
+		if v256.Neg().String() != tc.neg || v256.Abs().String() != tc.abs {
+			t.Errorf("Numeric %s: neg %s abs %s", tc.in, v256.Neg(), v256.Abs())
 		}
 	}
-	over := Numeric24MustFromString("<1")
-	if got := over.Neg().String(); got != kind24.sub("-<MAX") {
+	over := N192MustFromString("<1")
+	if got := over.Neg().String(); got != kind192.sub("-<MAX") {
 		t.Errorf("Neg(overflow) = %s", got)
 	}
-	if got := over.Neg().Abs().String(); got != kind24.sub("<MAX") {
+	if got := over.Neg().Abs().String(); got != kind192.sub("<MAX") {
 		t.Errorf("Abs(-overflow) = %s", got)
 	}
 }
 
 func TestConstructors(t *testing.T) {
-	if !Numeric24Zero.IsZero() || Numeric24Zero != (Numeric24{}) || !Zero.IsZero() {
+	if !N192Zero.IsZero() || N192Zero != (N192{}) || !Zero.IsZero() {
 		t.Error("Zero is not the zero value")
 	}
-	if Numeric24One(false).String() != "1" || Numeric24One(true).String() != "-1" || One(false).String() != "1" || One(true).String() != "-1" {
+	if N192One(false).String() != "1" || N192One(true).String() != "-1" || One(false).String() != "1" || One(true).String() != "-1" {
 		t.Error("One is wrong")
 	}
-	if !Numeric24NaN().IsNaN() || !NaN().IsNaN() {
+	if !N192NaN().IsNaN() || !NaN().IsNaN() {
 		t.Error("NaN is not NaN")
 	}
-	if got := Numeric24Sum().String(); got != "0" {
+	if got := N192Sum().String(); got != "0" {
 		t.Errorf("Sum() = %s", got)
 	}
-	if got := Numeric24Sum(Numeric24FromInt(1), Numeric24FromInt(2), Numeric24MustFromString("0.5")).String(); got != "3.5" {
+	if got := N192Sum(N192FromInt(1), N192FromInt(2), N192MustFromString("0.5")).String(); got != "3.5" {
 		t.Errorf("Sum(1, 2, 0.5) = %s", got)
 	}
-	if got := Numeric24Sum(Numeric24MustFromString("999999999999999999"), Numeric24FromInt(1)).String(); got != kind24.sub("<MAX") {
+	if got := N192Sum(N192MustFromString("999999999999999999"), N192FromInt(1)).String(); got != kind192.sub("<MAX") {
 		t.Errorf("Sum overflow = %s", got)
 	}
 	if got := Sum(MustFromString("999999999999999999"), FromInt(1)).String(); got != "1000000000000000000" {
 		t.Errorf("Sum = %s", got)
 	}
-	if !Numeric24Sum(Numeric24FromInt(1), Numeric24NaN()).IsNaN() {
+	if !N192Sum(N192FromInt(1), N192NaN()).IsNaN() {
 		t.Error("Sum with NaN should be NaN")
 	}
 
 	defer func() {
 		if recover() == nil {
-			t.Error("Numeric24MustFromString should panic on invalid input")
+			t.Error("N192MustFromString should panic on invalid input")
 		}
 	}()
-	Numeric24MustFromString("not a number")
+	N192MustFromString("not a number")
 }
 
 func TestMustFromStringPanics(t *testing.T) {
@@ -960,11 +960,11 @@ func TestMustFromStringPanics(t *testing.T) {
 }
 
 func TestIntConversion(t *testing.T) {
-	// Numeric24FromInt: Numeric24 holds 18 digits, so 1e18 and beyond overflow.
+	// N192FromInt: N192 holds 18 digits, so 1e18 and beyond overflow.
 	for _, tc := range []struct {
-		in     int64
-		want   string
-		want32 string
+		in      int64
+		want    string
+		want256 string
 	}{
 		{0, "0", "0"},
 		{1, "1", "1"},
@@ -977,18 +977,18 @@ func TestIntConversion(t *testing.T) {
 		{math.MaxInt64, "<MAX", "9223372036854775807"},
 		{math.MinInt64, "-<MAX", "-9223372036854775808"},
 	} {
-		if got := Numeric24FromInt(tc.in).String(); got != kind24.sub(tc.want) {
-			t.Errorf("Numeric24FromInt(%d) = %s, want %s", tc.in, got, kind24.sub(tc.want))
+		if got := N192FromInt(tc.in).String(); got != kind192.sub(tc.want) {
+			t.Errorf("N192FromInt(%d) = %s, want %s", tc.in, got, kind192.sub(tc.want))
 		}
-		if got := FromInt(tc.in).String(); got != tc.want32 {
-			t.Errorf("FromInt(%d) = %s, want %s", tc.in, got, tc.want32)
+		if got := FromInt(tc.in).String(); got != tc.want256 {
+			t.Errorf("FromInt(%d) = %s, want %s", tc.in, got, tc.want256)
 		}
 		if err := ValidateIntRange(tc.in); err != nil {
 			t.Errorf("ValidateIntRange(%d) = %v", tc.in, err)
 		}
 		wantErr := strings.Contains(tc.want, "MAX")
-		if err := Numeric24ValidateIntRange(tc.in); (err != nil) != wantErr || (err != nil && !errors.Is(err, ErrIntegerOutOfRange)) {
-			t.Errorf("Numeric24ValidateIntRange(%d) = %v", tc.in, err)
+		if err := N192ValidateIntRange(tc.in); (err != nil) != wantErr || (err != nil && !errors.Is(err, ErrIntegerOutOfRange)) {
+			t.Errorf("N192ValidateIntRange(%d) = %v", tc.in, err)
 		}
 	}
 
@@ -1000,8 +1000,8 @@ func TestIntConversion(t *testing.T) {
 			t.Fatalf("FromInt(%d).Int64() = %d, %v", v, got, ok)
 		}
 		small := v % 1_000_000_000_000_000_000
-		if got, ok := Numeric24FromInt(small).Int64(); !ok || got != small {
-			t.Fatalf("Numeric24FromInt(%d).Int64() = %d, %v", small, got, ok)
+		if got, ok := N192FromInt(small).Int64(); !ok || got != small {
+			t.Fatalf("N192FromInt(%d).Int64() = %d, %v", small, got, ok)
 		}
 	}
 
@@ -1033,8 +1033,8 @@ func TestIntConversion(t *testing.T) {
 			t.Errorf("Numeric(%s).Int() = %d, want %d", tc.in, got, tc.want)
 		}
 	}
-	if got, ok := Numeric24MustFromString("-<1").Int64(); got != math.MinInt64 || ok {
-		t.Errorf("Numeric24(-overflow).Int64() = %d, %v", got, ok)
+	if got, ok := N192MustFromString("-<1").Int64(); got != math.MinInt64 || ok {
+		t.Errorf("N192(-overflow).Int64() = %d, %v", got, ok)
 	}
 }
 
@@ -1044,9 +1044,9 @@ var pointOne, pointTwo = 0.1, 0.2
 
 func TestFromFloat64(t *testing.T) {
 	for _, tc := range []struct {
-		in     float64
-		want   string
-		want32 string
+		in      float64
+		want    string
+		want256 string
 	}{
 		{0, "0", ""},
 		{math.Copysign(0, -1), "0", ""},
@@ -1067,26 +1067,26 @@ func TestFromFloat64(t *testing.T) {
 		{math.Inf(-1), "-<MAX", ""},
 		{math.NaN(), "NaN", ""},
 	} {
-		want32 := tc.want
-		if tc.want32 != "" {
-			want32 = tc.want32
+		want256 := tc.want
+		if tc.want256 != "" {
+			want256 = tc.want256
 		}
-		if got := Numeric24FromFloat64(tc.in).String(); got != kind24.sub(tc.want) {
-			t.Errorf("Numeric24FromFloat64(%v) = %s, want %s", tc.in, got, kind24.sub(tc.want))
+		if got := N192FromFloat64(tc.in).String(); got != kind192.sub(tc.want) {
+			t.Errorf("N192FromFloat64(%v) = %s, want %s", tc.in, got, kind192.sub(tc.want))
 		}
-		if got := FromFloat64(tc.in).String(); got != kind32.sub(want32) {
-			t.Errorf("FromFloat64(%v) = %s, want %s", tc.in, got, kind32.sub(want32))
+		if got := FromFloat64(tc.in).String(); got != kind256.sub(want256) {
+			t.Errorf("FromFloat64(%v) = %s, want %s", tc.in, got, kind256.sub(want256))
 		}
 	}
 
 	for _, f := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), 1e18, -1e19} {
-		if err := Numeric24ValidateFloatRange(f); !errors.Is(err, ErrFloatOutOfRange) {
-			t.Errorf("Numeric24ValidateFloatRange(%v) = %v, want ErrFloatOutOfRange", f, err)
+		if err := N192ValidateFloatRange(f); !errors.Is(err, ErrFloatOutOfRange) {
+			t.Errorf("N192ValidateFloatRange(%v) = %v, want ErrFloatOutOfRange", f, err)
 		}
 	}
 	for _, f := range []float64{0, 1.5, -9.9e17, 1e-300} {
-		if err := Numeric24ValidateFloatRange(f); err != nil {
-			t.Errorf("Numeric24ValidateFloatRange(%v) = %v", f, err)
+		if err := N192ValidateFloatRange(f); err != nil {
+			t.Errorf("N192ValidateFloatRange(%v) = %v", f, err)
 		}
 	}
 	if err := ValidateFloatRange(1e30); err != nil {
@@ -1151,7 +1151,7 @@ func testFloat64[T num[T]](t *testing.T, k kind[T]) {
 	}
 }
 
-func TestFloat64(t *testing.T) { run(t, testFloat64[Numeric24], testFloat64[Numeric]) }
+func TestFloat64(t *testing.T) { run(t, testFloat64[N192], testFloat64[Numeric]) }
 
 func testStringFixed[T num[T]](t *testing.T, k kind[T]) {
 	tests := []struct {
@@ -1186,7 +1186,7 @@ func testStringFixed[T num[T]](t *testing.T, k kind[T]) {
 	}
 }
 
-func TestStringFixed(t *testing.T) { run(t, testStringFixed[Numeric24], testStringFixed[Numeric]) }
+func TestStringFixed(t *testing.T) { run(t, testStringFixed[N192], testStringFixed[Numeric]) }
 
 func testFormat[T num[T]](t *testing.T, k kind[T]) {
 	tests := []struct{ format, in, want string }{
@@ -1303,7 +1303,7 @@ func differsByDesign(format string, v float64, fmtOutput string) bool {
 	return false
 }
 
-func TestFormat(t *testing.T) { run(t, testFormat[Numeric24], testFormat[Numeric]) }
+func TestFormat(t *testing.T) { run(t, testFormat[N192], testFormat[Numeric]) }
 
 // numPtr is the pointer-receiver half of the shared method set.
 type numPtr[T any] interface {
@@ -1470,13 +1470,13 @@ func testMarshal[T num[T], P numPtr[T]](t *testing.T, k kind[T]) {
 }
 
 func TestMarshal(t *testing.T) {
-	t.Run("Numeric24", func(t *testing.T) { testMarshal[Numeric24, *Numeric24](t, kind24) })
-	t.Run("Numeric", func(t *testing.T) { testMarshal[Numeric, *Numeric](t, kind32) })
+	t.Run("N192", func(t *testing.T) { testMarshal[N192, *N192](t, kind192) })
+	t.Run("Numeric", func(t *testing.T) { testMarshal[Numeric, *Numeric](t, kind256) })
 }
 
 func TestUnmarshalDoesNotRetainInput(t *testing.T) {
 	buf := []byte("123.456")
-	var n Numeric24
+	var n N192
 	if err := n.UnmarshalText(buf); err != nil {
 		t.Fatal(err)
 	}
@@ -1484,9 +1484,9 @@ func TestUnmarshalDoesNotRetainInput(t *testing.T) {
 	if n.String() != "123.456" {
 		t.Errorf("value changed to %s after its input buffer was overwritten", n)
 	}
-	n2, _ := Numeric24FromBytes(buf)
+	n2, _ := N192FromBytes(buf)
 	if n2.String() != "999.999" {
-		t.Errorf("Numeric24FromBytes = %s", n2)
+		t.Errorf("N192FromBytes = %s", n2)
 	}
 }
 
@@ -1502,12 +1502,12 @@ func TestConvert(t *testing.T) {
 		{"<1", "NaN"},
 		{"~-<1", "NaN"},
 	} {
-		wide := Numeric24MustFromString(tc.in).Numeric()
+		wide := N192MustFromString(tc.in).Numeric()
 		if wide.String() != tc.want {
-			t.Errorf("Numeric24(%s).Numeric() = %s, want %s", tc.in, wide, tc.want)
+			t.Errorf("N192(%s).Numeric() = %s, want %s", tc.in, wide, tc.want)
 		}
 		if tc.in[len(tc.in)-1] != '1' || !strings.Contains(tc.in, "<") {
-			if back := wide.Numeric24(); back != Numeric24MustFromString(tc.in) {
+			if back := wide.N192(); back != N192MustFromString(tc.in) {
 				t.Errorf("%s did not survive widening and narrowing: %s", tc.in, back)
 			}
 		}
@@ -1521,16 +1521,16 @@ func TestConvert(t *testing.T) {
 		{"NaN", "NaN"},
 		{"<1", "<MAX"},
 	} {
-		if got := MustFromString(tc.in).Numeric24().String(); got != kind24.sub(tc.want) {
-			t.Errorf("Numeric(%s).Numeric24() = %s, want %s", tc.in, got, kind24.sub(tc.want))
+		if got := MustFromString(tc.in).N192().String(); got != kind192.sub(tc.want) {
+			t.Errorf("Numeric(%s).N192() = %s, want %s", tc.in, got, kind192.sub(tc.want))
 		}
 	}
 
 	// Widening is exact and commutes with arithmetic that stays in range.
 	r := seeded(5)
 	for range 20000 {
-		x, y := Numeric24MustFromString(kind24.random(r)), Numeric24MustFromString(kind24.random(r))
-		if x.Numeric().Numeric24() != x {
+		x, y := N192MustFromString(kind192.random(r)), N192MustFromString(kind192.random(r))
+		if x.Numeric().N192() != x {
 			t.Fatalf("%s did not round-trip through Numeric", x)
 		}
 		if sum := x.Add(y); !sum.HasOverflow() && sum.Numeric() != x.Numeric().Add(y.Numeric()) {
@@ -1563,13 +1563,13 @@ func TestRegressions(t *testing.T) {
 			t.Errorf("%s = %s, want %s", name, got, want)
 		}
 	}
-	m := Numeric24MustFromString
+	m := N192MustFromString
 
 	// The expected quotients and products come from math/big.
 	div := func(name, xs, ys string) {
 		t.Helper()
 		quo, exact := truncDiv(new(big.Int).Mul(scaled(t, xs), bigScale), scaled(t, ys))
-		expect(t, kind24, name+": "+xs+" / "+ys, m(xs).Div(m(ys)), quo, exact)
+		expect(t, kind192, name+": "+xs+" / "+ys, m(xs).Div(m(ys)), quo, exact)
 	}
 	// Div never returned: the quotient loop failed to make progress.
 	div("hang", "-93758924720332047.05", "0.3")
@@ -1588,25 +1588,25 @@ func TestRegressions(t *testing.T) {
 	// Mul left a carry unresolved, again giving a limb above its range.
 	xs, ys := "9.999999999999999999999999999999999999", "-2.00000000000000000060002"
 	prod, exact := truncDiv(new(big.Int).Mul(scaled(t, xs), scaled(t, ys)), bigScale)
-	expect(t, kind24, "mul carry: "+xs+" * "+ys, m(xs).Mul(m(ys)), prod, exact)
+	expect(t, kind192, "mul carry: "+xs+" * "+ys, m(xs).Mul(m(ys)), prod, exact)
 	// Round panicked for 36 or more places and wrapped to zero on carry.
 	check("round 36", m("1.5").Round(36, RoundHalfUp).String(), "1.5")
-	check("round carry", m("999999999999999999.9").Round(0, RoundHalfUp).String(), kind24.sub("<MAX"))
+	check("round carry", m("999999999999999999.9").Round(0, RoundHalfUp).String(), kind192.sub("<MAX"))
 	// Negative zero was a distinct value.
-	check("-1 * 0", Numeric24FromInt(-1).Mul(Numeric24FromInt(0)).String(), "0")
-	if !Numeric24FromInt(-1).Mul(Numeric24FromInt(0)).IsEqual(Numeric24Zero) || m("-0").Cmp(Numeric24Zero) != 0 {
+	check("-1 * 0", N192FromInt(-1).Mul(N192FromInt(0)).String(), "0")
+	if !N192FromInt(-1).Mul(N192FromInt(0)).IsEqual(N192Zero) || m("-0").Cmp(N192Zero) != 0 {
 		t.Error("negative zero is not equal to zero")
 	}
 	// The largest 18-digit integer was reported as an overflow.
-	check("Numeric24FromInt max", Numeric24FromInt(999999999999999999).String(), "999999999999999999")
+	check("N192FromInt max", N192FromInt(999999999999999999).String(), "999999999999999999")
 	// A positive overflow compared below 1.
-	if !m("<1").IsGreaterThan(Numeric24FromInt(1)) {
+	if !m("<1").IsGreaterThan(N192FromInt(1)) {
 		t.Error("overflow should be greater than 1")
 	}
 	// Garbage was accepted as a number.
 	for _, in := range []string{"1-2", "1.5-", "1-e5", "+"} {
-		if _, err := Numeric24FromString(in); err == nil {
-			t.Errorf("Numeric24FromString(%q) should fail", in)
+		if _, err := N192FromString(in); err == nil {
+			t.Errorf("N192FromString(%q) should fail", in)
 		}
 	}
 }
@@ -1621,10 +1621,10 @@ func testParseStrict[T num[T]](t *testing.T, k kind[T]) {
 			t.Errorf("%s Parse(%q) = %s, %v; want %s", k.name, in, got, err, want)
 		}
 		if got, err := k.strictBytes([]byte(in)); err != nil || any(got) != any(want) {
-			t.Errorf("%s Numeric24ParseBytes(%q) = %s, %v; want %s", k.name, in, got, err, want)
+			t.Errorf("%s N192ParseBytes(%q) = %s, %v; want %s", k.name, in, got, err, want)
 		}
 	}
-	// Everything Numeric24FromString accepts with a mark is an error here.
+	// Everything N192FromString accepts with a mark is an error here.
 	notExact := []string{
 		"", " ", "\t\n", "NaN", "~1", "~0", "~-0", "<1", "-<1", "~<1",
 		"1" + strings.Repeat("0", k.wholeDigits), "-1e" + fmt.Sprint(k.wholeDigits), "1e999999999999",
@@ -1641,7 +1641,7 @@ func testParseStrict[T num[T]](t *testing.T, k kind[T]) {
 			}
 		}
 		if _, err := k.parse(in); err != nil {
-			t.Errorf("%s Numeric24FromString(%q) = %v; the lenient parse should accept it", k.name, in, err)
+			t.Errorf("%s N192FromString(%q) = %v; the lenient parse should accept it", k.name, in, err)
 		}
 	}
 	// Malformed text is the same error from both.
@@ -1657,7 +1657,7 @@ func testParseStrict[T num[T]](t *testing.T, k kind[T]) {
 	}
 }
 
-func TestParseStrict(t *testing.T) { run(t, testParseStrict[Numeric24], testParseStrict[Numeric]) }
+func TestParseStrict(t *testing.T) { run(t, testParseStrict[N192], testParseStrict[Numeric]) }
 
 // Min and Max do not depend on the order of their operands, even between
 // values that compare equal: an inexact value has lost digits on the side
@@ -1726,7 +1726,7 @@ func testMinMax[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestMinMax(t *testing.T) {
-	run(t, testMinMax[Numeric24], testMinMax[Numeric])
+	run(t, testMinMax[N192], testMinMax[Numeric])
 }
 
 // Int saturates where Int64 reports failure, on both types.
@@ -1758,7 +1758,7 @@ func testInt[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestInt(t *testing.T) {
-	run(t, testInt[Numeric24], testInt[Numeric])
+	run(t, testInt[N192], testInt[Numeric])
 }
 
 // A finite value that rounds up past the range has no overflow text to hide
@@ -1792,7 +1792,7 @@ func testFixedAtLimit[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestFixedAtLimit(t *testing.T) {
-	run(t, testFixedAtLimit[Numeric24], testFixedAtLimit[Numeric])
+	run(t, testFixedAtLimit[N192], testFixedAtLimit[Numeric])
 }
 
 func TestUnmarshalJSONRejectsBrokenEscapes(t *testing.T) {

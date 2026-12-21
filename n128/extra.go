@@ -65,7 +65,7 @@ func (n *Numeric) UnmarshalBinary(data []byte) error {
 	if len(data) != binarySize {
 		return fmt.Errorf("%w: got %d bytes, want %d", ErrInvalidBinary, len(data), binarySize)
 	}
-	v, ok := dec36.N16FromWords(binary.BigEndian.Uint64(data), binary.BigEndian.Uint64(data[8:]))
+	v, ok := dec36.N128FromWords(binary.BigEndian.Uint64(data), binary.BigEndian.Uint64(data[8:]))
 	if !ok {
 		return fmt.Errorf("%w: a field is out of range", ErrInvalidBinary)
 	}

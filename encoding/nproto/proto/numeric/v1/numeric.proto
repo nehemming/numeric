@@ -15,7 +15,7 @@ package numeric.v1;
 
 option go_package = "github.com/nehemming/numeric/encoding/nproto;nproto";
 
-// Numeric is a signed decimal number with up to 36 digits before the decimal
+// N256 is a signed decimal number with up to 36 digits before the decimal
 // point and exactly 36 after it.
 //
 // # Layout of value
@@ -61,27 +61,27 @@ option go_package = "github.com/nehemming/numeric/encoding/nproto;nproto";
 //
 // # Reading a narrower type
 //
-// Numeric, Numeric24 and N128 have the same shape on the wire, so a field may
+// N256, N192 and N128 have the same shape on the wire, so a field may
 // be changed from a narrower one to a wider one without breaking old writers.
-// A reader of Numeric that finds 24 bytes reads them as a Numeric24, and one
+// A reader of N256 that finds 24 bytes reads them as an N192, and one
 // that finds 16 reads them as an N128. Either always fits.
-message Numeric {
+message N256 {
   // The value in the layout described above: 32 bytes, or empty for zero.
   bytes value = 1;
 }
 
-// Numeric24 is a signed decimal number with up to 18 digits before the
+// N192 is a signed decimal number with up to 18 digits before the
 // decimal point and exactly 36 after it.
 //
-// value is 24 bytes: six limbs laid out as for Numeric, with limbs 0 and 1
+// value is 24 bytes: six limbs laid out as for N256, with limbs 0 and 1
 // the whole part and limbs 2 to 5 the fraction. The five flags are the top
-// bits of limbs 0 to 4 as for Numeric, and the top bit of limb 5 is always
+// bits of limbs 0 to 4 as for N256, and the top bit of limb 5 is always
 // zero. An empty value is zero.
 //
-// A reader of Numeric24 that finds 32 bytes reads them as a Numeric and
+// A reader of N192 that finds 32 bytes reads them as an N256 and
 // narrows it: a whole part of more than 18 digits becomes an overflow. One
 // that finds 16 bytes reads them as an N128, which always fits.
-message Numeric24 {
+message N192 {
   // The value in the layout described above: 24 bytes, or empty for zero.
   bytes value = 1;
 }
@@ -96,7 +96,7 @@ message Numeric24 {
 //
 //	word0 + word1 / 10^18
 //
-// The bits above them are flags, with the meanings given for Numeric:
+// The bits above them are flags, with the meanings given for N256:
 //
 //	word 0  bit 63  negative
 //	word 0  bit 62  NaN; every other bit is zero
@@ -108,8 +108,8 @@ message Numeric24 {
 // of the first word and bit 60 of the second are always zero. An empty value
 // is zero.
 //
-// A reader of N128 that finds 24 or 32 bytes reads them as a Numeric24 or a
-// Numeric and narrows it: a whole part of more than 18 digits becomes an
+// A reader of N128 that finds 24 or 32 bytes reads them as an N192 or a
+// N256 and narrows it: a whole part of more than 18 digits becomes an
 // overflow, and decimals past the 18th are cut off and the value marked
 // inexact.
 message N128 {

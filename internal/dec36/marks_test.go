@@ -215,8 +215,8 @@ func markedOperand[T num[T]](t testing.TB, k kind[T], r *rand.Rand, mark int) op
 }
 
 func TestMarksAreSound(t *testing.T) {
-	testMarksAreSound(t, kind24)
-	testMarksAreSound(t, kind32)
+	testMarksAreSound(t, kind192)
+	testMarksAreSound(t, kind256)
 }
 
 func testMarksAreSound[T num[T]](t *testing.T, k kind[T]) {
@@ -538,7 +538,7 @@ func checkRoundingClaim[T num[T]](t *testing.T, k kind[T], what string, got T, x
 
 // The two kinds of inexact value by example: how each is written and read,
 // what the predicates say of it, and what AsExact makes of it.
-func TestMarkKinds(t *testing.T) { run(t, testMarkKinds[Numeric24], testMarkKinds[Numeric]) }
+func TestMarkKinds(t *testing.T) { run(t, testMarkKinds[N192], testMarkKinds[Numeric]) }
 
 func testMarkKinds[T num[T], P numPtr[T]](t *testing.T, k kind[T]) {
 	long := "0." + strings.Repeat("3", 40)
@@ -648,7 +648,7 @@ func testMarkKinds[T num[T], P numPtr[T]](t *testing.T, k kind[T]) {
 // result, because what it truly is settles the answer. An approximate value
 // has its digits rounded and is approximate still.
 func TestRoundingKeepsWhatItCannotSettle(t *testing.T) {
-	run(t, testRoundingKeepsWhatItCannotSettle[Numeric24], testRoundingKeepsWhatItCannotSettle[Numeric])
+	run(t, testRoundingKeepsWhatItCannotSettle[N192], testRoundingKeepsWhatItCannotSettle[Numeric])
 }
 
 func testRoundingKeepsWhatItCannotSettle[T num[T]](t *testing.T, k kind[T]) {
@@ -704,13 +704,13 @@ func testRoundingKeepsWhatItCannotSettle[T num[T]](t *testing.T, k kind[T]) {
 // The mark survives a change of width.
 func TestMarksAcrossWidths(t *testing.T) {
 	for _, in := range []string{"1.5", "~1.5", "~~1.5", "~~-0", "~-0"} {
-		narrow := Numeric24MustFromString(in)
+		narrow := N192MustFromString(in)
 		wide := narrow.Numeric()
-		if wide.String() != in || wide.Numeric24() != narrow || wide.IsApproximate() != narrow.IsApproximate() {
-			t.Errorf("%s widens to %s and narrows to %s", in, wide, wide.Numeric24())
+		if wide.String() != in || wide.N192() != narrow || wide.IsApproximate() != narrow.IsApproximate() {
+			t.Errorf("%s widens to %s and narrows to %s", in, wide, wide.N192())
 		}
 	}
-	if got := MustFromString("~~1e20").Numeric24(); got.String() != "~<"+kind24.max() {
+	if got := MustFromString("~~1e20").N192(); got.String() != "~<"+kind192.max() {
 		t.Errorf("an approximate value too wide to narrow becomes %s", got)
 	}
 }
@@ -788,8 +788,8 @@ func few(vs []*big.Rat) []*big.Rat {
 }
 
 func TestMarkChains(t *testing.T) {
-	testMarkChains(t, kind24)
-	testMarkChains(t, kind32)
+	testMarkChains(t, kind192)
+	testMarkChains(t, kind256)
 }
 
 func testMarkChains[T num[T]](t *testing.T, k kind[T]) {
@@ -1110,19 +1110,19 @@ func testNothingCertainOfNothing[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestNothingCertainOfNothing(t *testing.T) {
-	testNothingCertainOfNothing(t, kind24)
-	testNothingCertainOfNothing(t, kind32)
+	testNothingCertainOfNothing(t, kind192)
+	testNothingCertainOfNothing(t, kind256)
 
 	// Across the widths too. Narrowed, such a value is at most an overflow
 	// that is only judged to be one.
 	for _, s := range []string{"~~1", "~~-2", "~~0", "~<1", "~-<1", "~~1e30", "~~-1e30"} {
 		wide := MustFromString(s)
-		if got := wide.Numeric24(); claims(got) {
-			t.Errorf("(%s).Numeric24() = %s, which claims something", s, got)
+		if got := wide.N192(); claims(got) {
+			t.Errorf("(%s).N192() = %s, which claims something", s, got)
 		}
-		if narrow, err := Numeric24FromString(s); err == nil {
+		if narrow, err := N192FromString(s); err == nil {
 			if got := narrow.Numeric(); claims(got) {
-				t.Errorf("Numeric24 %s widened = %s, which claims something", s, got)
+				t.Errorf("N192 %s widened = %s, which claims something", s, got)
 			}
 		}
 	}
@@ -1133,8 +1133,8 @@ func TestNothingCertainOfNothing(t *testing.T) {
 // an overflow of the wider: a claim that the value is beyond a range it may
 // well be inside. It is NaN there, as the conversion of such a value is.
 func TestOverflowTextAcrossWidths(t *testing.T) {
-	a := Numeric24FromInt(600_000_000_000_000_000)
-	for _, narrow := range []Numeric24{a.Add(a), a.Add(a).Neg(), a.Mul(Numeric24FromInt(2)), Numeric24MustFromString("~<1"), Numeric24MustFromString("~-<1")} {
+	a := N192FromInt(600_000_000_000_000_000)
+	for _, narrow := range []N192{a.Add(a), a.Add(a).Neg(), a.Mul(N192FromInt(2)), N192MustFromString("~<1"), N192MustFromString("~-<1")} {
 		if !narrow.HasOverflow() {
 			t.Fatalf("%s is not an overflow", narrow)
 		}
@@ -1169,42 +1169,42 @@ func TestOverflowTextAcrossWidths(t *testing.T) {
 			t.Errorf("%s read wide: DivRem gave %s and %s, Min %s; want NaN", text, q, r, got.Min(five))
 		}
 		// Its own type reads it back as it was.
-		if back := Numeric24MustFromString(text); back != narrow {
-			t.Errorf("Numeric24 read %q back as %s", text, back)
+		if back := N192MustFromString(text); back != narrow {
+			t.Errorf("N192 read %q back as %s", text, back)
 		}
 	}
 
 	// Nothing else is touched: the digits after '<' are not read as a value,
 	// and each type reads its own overflow back.
-	limit24 := Numeric24MustFromString("<1").String()[1:]
+	limit192 := N192MustFromString("<1").String()[1:]
 	for _, tc := range []struct{ in, want string }{
 		{"<1", "<MAX"}, {"-<1", "-<MAX"}, {"~<1", "~<MAX"}, {"<0", "<MAX"}, {"<1e99", "<MAX"}, {"<1e-99", "<MAX"},
 		{"<MAX", "<MAX"}, {"-<MAX", "-<MAX"}, {"~-<MAX", "~-<MAX"},
-		// One digit away from the largest Numeric24, either way, or scaled.
-		{"<" + limit24[:len(limit24)-1] + "8", "<MAX"},
-		{"<" + limit24[:len(limit24)-1], "<MAX"},
-		{"<9" + limit24, "<MAX"},
-		{"<8" + limit24[1:], "<MAX"},                     // its first digit
-		{"<" + limit24[:9] + "8" + limit24[10:], "<MAX"}, // one in its second group of nine
-		{"<" + limit24[:20] + "8" + limit24[21:], "<MAX"},
-		{"<" + limit24 + "e1", "<MAX"},
-		{"<" + limit24 + "9", "<MAX"},
-		{"<" + limit24 + "0", "NaN"}, // the same value, written longer
-		{"<0" + limit24, "NaN"},
-		{"<+" + limit24, "NaN"},
-		{"-<" + limit24, "NaN"},
-		{"~<" + limit24, "NaN"},
-		{"~-<" + limit24, "NaN"},
+		// One digit away from the largest N192, either way, or scaled.
+		{"<" + limit192[:len(limit192)-1] + "8", "<MAX"},
+		{"<" + limit192[:len(limit192)-1], "<MAX"},
+		{"<9" + limit192, "<MAX"},
+		{"<8" + limit192[1:], "<MAX"},                      // its first digit
+		{"<" + limit192[:9] + "8" + limit192[10:], "<MAX"}, // one in its second group of nine
+		{"<" + limit192[:20] + "8" + limit192[21:], "<MAX"},
+		{"<" + limit192 + "e1", "<MAX"},
+		{"<" + limit192 + "9", "<MAX"},
+		{"<" + limit192 + "0", "NaN"}, // the same value, written longer
+		{"<0" + limit192, "NaN"},
+		{"<+" + limit192, "NaN"},
+		{"-<" + limit192, "NaN"},
+		{"~<" + limit192, "NaN"},
+		{"~-<" + limit192, "NaN"},
 	} {
-		want := strings.ReplaceAll(tc.want, "MAX", kind32.max())
-		got, err := FromString(strings.ReplaceAll(tc.in, "MAX", kind32.max()))
+		want := strings.ReplaceAll(tc.want, "MAX", kind256.max())
+		got, err := FromString(strings.ReplaceAll(tc.in, "MAX", kind256.max()))
 		if err != nil || got.String() != want {
 			t.Errorf("FromString(%q) = %s, %v; want %s", tc.in, got, err, want)
 		}
 	}
 	wide := MustFromString("<1")
-	if got, err := Numeric24FromString(wide.String()); err != nil || got.String() != "<"+kind24.max() {
-		t.Errorf("Numeric24 read the text of a Numeric overflow as %s, %v", got, err)
+	if got, err := N192FromString(wide.String()); err != nil || got.String() != "<"+kind192.max() {
+		t.Errorf("N192 read the text of a Numeric overflow as %s, %v", got, err)
 	}
 }
 
@@ -1212,7 +1212,7 @@ func TestOverflowTextAcrossWidths(t *testing.T) {
 // sign its marks keep, and whatever number of places it is shown to.
 func TestDisplayedZeroHasNoSign(t *testing.T) {
 	for _, in := range []string{"-0.004", "~-0.004", "~~-0.004", "~-0", "~~-0", "0", "~0", "~~0"} {
-		for _, n := range []fmt.Formatter{MustFromString(in), Numeric24MustFromString(in)} {
+		for _, n := range []fmt.Formatter{MustFromString(in), N192MustFromString(in)} {
 			fixed := n.(interface{ StringFixed(int) string })
 			for _, tc := range []struct{ got, want string }{
 				{fixed.StringFixed(2), "0.00"},

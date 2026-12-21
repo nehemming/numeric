@@ -159,8 +159,8 @@ func checkForwarding[P, C comparable](t *testing.T, parse func(string) (P, error
 }
 
 func TestPublicTypesForwardEveryMethod(t *testing.T) {
-	checkForwarding(t, n256.FromString, dec36.FromString, n256.Numeric.Core, map[string]string{"Numeric24": "N192", "FormatAs": "", "Whole": ""})
-	checkForwarding(t, n192.FromString, dec36.Numeric24FromString, n192.Numeric.Core, map[string]string{"Numeric": "", "FormatAs": "", "Whole": ""})
+	checkForwarding(t, n256.FromString, dec36.FromString, n256.Numeric.Core, map[string]string{"N192": "N192", "FormatAs": "", "Whole": ""})
+	checkForwarding(t, n192.FromString, dec36.N192FromString, n192.Numeric.Core, map[string]string{"Numeric": "", "FormatAs": "", "Whole": ""})
 }
 
 // TestForwardedOutput covers the methods that write somewhere, and the ones
@@ -168,20 +168,20 @@ func TestPublicTypesForwardEveryMethod(t *testing.T) {
 func TestForwardedOutput(t *testing.T) {
 	for _, s := range forwardTexts {
 		p, c := n256.MustFromString(s), dec36.MustFromString(s)
-		p24, c24 := n192.MustFromString(s), dec36.Numeric24MustFromString(s)
+		p192, c192 := n192.MustFromString(s), dec36.N192MustFromString(s)
 		// Each prints as the internal value does, but for its name, which is
 		// the public one wherever a name is printed.
 		for _, verb := range []string{"%v", "%s", "%d", "%.2f", "%10.3f", "%g", "%q", "%x", "%#v"} {
 			if got, want := fmt.Sprintf(verb, p), strings.Replace(fmt.Sprintf(verb, c), "Numeric", "n256.Numeric", 1); got != want {
 				t.Errorf("n256 %s of %s: %q, internal %q", verb, s, got, want)
 			}
-			if got, want := fmt.Sprintf(verb, p24), strings.Replace(fmt.Sprintf(verb, c24), "Numeric24", "n192.Numeric", 1); got != want {
+			if got, want := fmt.Sprintf(verb, p192), strings.Replace(fmt.Sprintf(verb, c192), "N192", "n192.Numeric", 1); got != want {
 				t.Errorf("n192 %s of %s: %q, internal %q", verb, s, got, want)
 			}
 		}
 
 		var back n256.Numeric
-		var back24 n192.Numeric
+		var back192 n192.Numeric
 		text, _ := p.MarshalText()
 		js, _ := p.MarshalJSON()
 		bin, _ := p.MarshalBinary()
@@ -190,20 +190,20 @@ func TestForwardedOutput(t *testing.T) {
 				t.Errorf("n256 %s of %s read back as %s (%v)", what, s, back, err)
 			}
 		}
-		text, _ = p24.MarshalText()
-		js, _ = p24.MarshalJSON()
-		bin, _ = p24.MarshalBinary()
-		for what, err := range map[string]error{"text": back24.UnmarshalText(text), "JSON": back24.UnmarshalJSON(js), "binary": back24.UnmarshalBinary(bin)} {
-			if err != nil || back24 != p24 {
-				t.Errorf("n192 %s of %s read back as %s (%v)", what, s, back24, err)
+		text, _ = p192.MarshalText()
+		js, _ = p192.MarshalJSON()
+		bin, _ = p192.MarshalBinary()
+		for what, err := range map[string]error{"text": back192.UnmarshalText(text), "JSON": back192.UnmarshalJSON(js), "binary": back192.UnmarshalBinary(bin)} {
+			if err != nil || back192 != p192 {
+				t.Errorf("n192 %s of %s read back as %s (%v)", what, s, back192, err)
 			}
 		}
 
 		// The conversions between the two widths.
-		if got, want := n256.FromN192(p24).Core(), c24.Numeric(); got != want {
+		if got, want := n256.FromN192(p192).Core(), c192.Numeric(); got != want {
 			t.Errorf("FromN192(%s) = %v, internal %v", s, got, want)
 		}
-		if got, want := p.N192().Core(), c.Numeric24(); got != want {
+		if got, want := p.N192().Core(), c.N192(); got != want {
 			t.Errorf("(%s).N192() = %v, internal %v", s, got, want)
 		}
 	}
@@ -233,48 +233,48 @@ func TestForwardedFunctions(t *testing.T) {
 		same("n256.ParseBytes "+s, p.Core(), c, err, errC)
 
 		q, err := n192.FromString(s)
-		d, errC := dec36.Numeric24FromString(s)
+		d, errC := dec36.N192FromString(s)
 		same("n192.FromString "+s, q.Core(), d, err, errC)
 		q, err = n192.FromBytes([]byte(s))
-		d, errC = dec36.Numeric24FromBytes([]byte(s))
+		d, errC = dec36.N192FromBytes([]byte(s))
 		same("n192.FromBytes "+s, q.Core(), d, err, errC)
 		q, err = n192.Parse(s)
-		d, errC = dec36.Numeric24Parse(s)
+		d, errC = dec36.N192Parse(s)
 		same("n192.Parse "+s, q.Core(), d, err, errC)
 		q, err = n192.ParseBytes([]byte(s))
-		d, errC = dec36.Numeric24ParseBytes([]byte(s))
+		d, errC = dec36.N192ParseBytes([]byte(s))
 		same("n192.ParseBytes "+s, q.Core(), d, err, errC)
 	}
 	for _, i := range []int64{0, 1, -1, 1e18, -1e18, 9e18} {
 		same("n256.FromInt", n256.FromInt(i).Core(), dec36.FromInt(i), n256.ValidateIntRange(i), dec36.ValidateIntRange(i))
-		same("n192.FromInt", n192.FromInt(i).Core(), dec36.Numeric24FromInt(i), n192.ValidateIntRange(i), dec36.Numeric24ValidateIntRange(i))
+		same("n192.FromInt", n192.FromInt(i).Core(), dec36.N192FromInt(i), n192.ValidateIntRange(i), dec36.N192ValidateIntRange(i))
 	}
 	for _, f := range []float64{0, 0.1, -2.5, 1e17, 1e18, 1e36, 1e40} {
 		same("n256.FromFloat64", n256.FromFloat64(f).Core(), dec36.FromFloat64(f), n256.ValidateFloatRange(f), dec36.ValidateFloatRange(f))
-		same("n192.FromFloat64", n192.FromFloat64(f).Core(), dec36.Numeric24FromFloat64(f), n192.ValidateFloatRange(f), dec36.Numeric24ValidateFloatRange(f))
+		same("n192.FromFloat64", n192.FromFloat64(f).Core(), dec36.N192FromFloat64(f), n192.ValidateFloatRange(f), dec36.N192ValidateFloatRange(f))
 	}
 	for _, neg := range []bool{false, true} {
 		same("n256.One", n256.One(neg).Core(), dec36.One(neg), nil, nil)
-		same("n192.One", n192.One(neg).Core(), dec36.Numeric24One(neg), nil, nil)
+		same("n192.One", n192.One(neg).Core(), dec36.N192One(neg), nil, nil)
 	}
 	same("n256.NaN", n256.NaN().Core(), dec36.NaN(), nil, nil)
-	same("n192.NaN", n192.NaN().Core(), dec36.Numeric24NaN(), nil, nil)
+	same("n192.NaN", n192.NaN().Core(), dec36.N192NaN(), nil, nil)
 	same("n256.Zero", n256.Zero().Core(), dec36.Numeric{}, nil, nil)
-	same("n192.Zero", n192.Zero().Core(), dec36.Numeric24{}, nil, nil)
+	same("n192.Zero", n192.Zero().Core(), dec36.N192{}, nil, nil)
 	same("n256.FromCore", n256.FromCore(dec36.One(true)), n256.One(true), nil, nil)
-	same("n192.FromCore", n192.FromCore(dec36.Numeric24One(true)), n192.One(true), nil, nil)
+	same("n192.FromCore", n192.FromCore(dec36.N192One(true)), n192.One(true), nil, nil)
 
 	// Sum and Avg take a slice, which the public packages hand on without
 	// copying: every length, and values that send them down each path.
 	sumTexts := append([]string{"999999999999999999", "999999999999999999", "-999999999999999999"}, forwardTexts...)
 	ps, cs := make([]n256.Numeric, 0, len(sumTexts)), make([]dec36.Numeric, 0, len(sumTexts))
-	qs, ds := make([]n192.Numeric, 0, len(sumTexts)), make([]dec36.Numeric24, 0, len(sumTexts))
+	qs, ds := make([]n192.Numeric, 0, len(sumTexts)), make([]dec36.N192, 0, len(sumTexts))
 	for n, s := range sumTexts {
 		same(fmt.Sprintf("n256.Sum of %d", n), n256.Sum(ps...).Core(), dec36.Sum(cs...), nil, nil)
 		same(fmt.Sprintf("n256.Avg of %d", n), n256.Avg(ps...).Core(), dec36.Avg(cs...), nil, nil)
-		same(fmt.Sprintf("n192.Sum of %d", n), n192.Sum(qs...).Core(), dec36.Numeric24Sum(ds...), nil, nil)
-		same(fmt.Sprintf("n192.Avg of %d", n), n192.Avg(qs...).Core(), dec36.Numeric24Avg(ds...), nil, nil)
+		same(fmt.Sprintf("n192.Sum of %d", n), n192.Sum(qs...).Core(), dec36.N192Sum(ds...), nil, nil)
+		same(fmt.Sprintf("n192.Avg of %d", n), n192.Avg(qs...).Core(), dec36.N192Avg(ds...), nil, nil)
 		ps, cs = append(ps, n256.MustFromString(s)), append(cs, dec36.MustFromString(s))
-		qs, ds = append(qs, n192.MustFromString(s)), append(ds, dec36.Numeric24MustFromString(s))
+		qs, ds = append(qs, n192.MustFromString(s)), append(ds, dec36.N192MustFromString(s))
 	}
 }

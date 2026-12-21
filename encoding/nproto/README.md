@@ -20,15 +20,15 @@ Defined in [`proto/numeric/v1/numeric.proto`](proto/numeric/v1/numeric.proto), w
 
 | Message | Go type | Bytes | Make | Read |
 |---|---|--:|---|---|
-| `numeric.v1.Numeric` | `n256.Numeric` | 32 | `New` | `AsNumeric` |
-| `numeric.v1.Numeric24` | `n192.Numeric` | 24 | `New24` | `AsNumeric24` |
-| `numeric.v1.N128` | `n128.Numeric` | 16 | `New128` | `AsN128` |
+| `numeric.v1.N256` | `n256.Numeric` | 32 | `NewN256` | `AsN256` |
+| `numeric.v1.N192` | `n192.Numeric` | 24 | `NewN192` | `AsN192` |
+| `numeric.v1.N128` | `n128.Numeric` | 16 | `NewN128` | `AsN128` |
 | `numeric.v1.I128` | `i128.Int` | 16 | `NewI128` | `AsI128` |
 | `numeric.v1.U128` | `u128.Int` | 16 | `NewU128` | `AsU128` |
 | `numeric.v1.I256` | `i256.Int` | 32 | `NewI256` | `AsI256` |
 | `numeric.v1.U256` | `u256.Int` | 32 | `NewU256` | `AsU256` |
 
-`Numeric` and `Numeric24` are named for their size in bytes. They were published before the types were renamed by their size in bits, and keep their names so that existing `.proto` files and generated code go on working.
+Each message is named for the Go type it carries, and the functions follow one pattern: `New<T>` makes a message, `As<T>` reads one, and `NewDecimal<T>` and `FromDecimal<T>` convert to and from `google.type.Decimal`.
 
 ```proto
 import "numeric/v1/numeric.proto";
@@ -40,7 +40,7 @@ message Level {
 ```
 
 ```go
-level := &pb.Level{Price: nproto.New128(price), Quantity: nproto.NewU256(qty)}
+level := &pb.Level{Price: nproto.NewN128(price), Quantity: nproto.NewU256(qty)}
 
 price, err := level.GetPrice().AsN128()
 qty, err := level.GetQuantity().AsU256()
@@ -56,9 +56,9 @@ qty, err := level.GetQuantity().AsU256()
 
 | Go type | Write | Read |
 |---|---|---|
-| `n256.Numeric` | `NewDecimal` | `FromDecimal` |
-| `n192.Numeric` | `NewDecimal24` | `FromDecimal24` |
-| `n128.Numeric` | `NewDecimal128` | `FromDecimal128` |
+| `n256.Numeric` | `NewDecimalN256` | `FromDecimalN256` |
+| `n192.Numeric` | `NewDecimalN192` | `FromDecimalN192` |
+| `n128.Numeric` | `NewDecimalN128` | `FromDecimalN128` |
 | `i128.Int`, `u128.Int`, `i256.Int`, `u256.Int` | `NewDecimalI128`, … | `FromDecimalI128`, … |
 
 A `Decimal` can only hold a plain number, so both directions are strict.

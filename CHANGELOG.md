@@ -24,7 +24,8 @@ changed.
 | `i128`, `u128` | `Int` | `I128`, `U128` | **new**: signed and unsigned integers of 128 bits |
 | `i256`, `u256` | `Int` | `I256`, `U256` | **new**: signed and unsigned integers of 256 bits |
 
-The 24-byte type is renamed for its size in bits, as `float64` is named:
+Types are named for their size in bits, as `float64` is named. For code built
+against `main` after the review and before this change:
 
 | Before | Now |
 |---|---|
@@ -34,6 +35,9 @@ The 24-byte type is renamed for its size in bits, as `float64` is named:
 | `x.Numeric()`, on a `Numeric24` | `numeric.FromN192(x)` |
 | `nsql.NumericVal`, `NumericStr`, `NullNumericVal`, `NullNumericStr` | the same names in `encoding/nsql/sqln256` |
 | `nsql.Numeric24Val`, `Numeric24Str`, `NullNumeric24Val`, `NullNumeric24Str` | `NumericVal`, `NumericStr`, `NullNumericVal`, `NullNumericStr` in `encoding/nsql/sqln192` |
+| protobuf messages `numeric.v1.Numeric` and `numeric.v1.Numeric24` | `numeric.v1.N256` and `numeric.v1.N192`. The bytes on the wire are unchanged |
+| `nproto.New`, `New24`, `AsNumeric`, `AsNumeric24` | `nproto.NewN256`, `NewN192`, `AsN256`, `AsN192` |
+| `nproto.NewDecimal`, `FromDecimal`, `NewDecimal24`, `FromDecimal24` | `nproto.NewDecimalN256`, `FromDecimalN256`, `NewDecimalN192`, `FromDecimalN192` |
 | `numeric.Zero`, a variable | `numeric.Zero()`, a function |
 | `%#v` prints `Numeric(1.5)` | `%#v` prints `n256.Numeric(1.5)` |
 
@@ -60,29 +64,30 @@ still matched with `errors.Is`.
   inexact as `NULL`, chosen per statement, where the default is an error.
   The nullable adapters hold a `Valid` flag and no pointer.
 - **Protocol buffer messages** `N128`, `I128`, `U128`, `I256` and `U256`, and
-  `google.type.Decimal` conversions for each. The existing messages are
-  unchanged on the wire.
+  `google.type.Decimal` conversions for each. Every message is named for the
+  type it carries, and the functions follow one pattern: `New<T>`, `As<T>`,
+  `NewDecimal<T>` and `FromDecimal<T>`.
 - **A README in each package**, with the type's layout in memory, and a
   runnable example for every function and method.
 
 ### `Numeric` is now the 36.36 type
 
-`Numeric` used to be 24 bytes with 18 digits before the decimal point. It is
-now 32 bytes with 36 digits before the point and the same 36 after. The
-24-byte type is still here as `Numeric24`.
+In v0.1.0-beta `Numeric` was 24 bytes with 18 digits before the decimal point.
+It is now 32 bytes with 36 digits before the point and the same 36 after. The
+24-byte type is still here as `N192`, in package `n192`.
 
-Existing code compiles unchanged and gets the wider type: values are 8 bytes
-larger and overflow at 10<sup>36</sup> instead of 10<sup>18</sup>. To keep
-the old size and range, rename:
+Existing code that uses the parent package compiles and gets the wider type:
+values are 8 bytes larger and overflow at 10<sup>36</sup> instead of
+10<sup>18</sup>. To keep the old size and range, rename:
 
-| Before | To keep 24 bytes |
+| In v0.1.0-beta | To keep 24 bytes |
 |---|---|
-| `Numeric` | `Numeric24` |
-| `FromString`, `FromInt`, `FromFloat64`, `Sum`, `NaN()`, `One`, `Zero`, `ValidateIntRange`, `ValidateFloatRange` | the same name with a `Numeric24` prefix: `Numeric24FromString` and so on |
-| `nsql.NumericVal`, `NumericStr`, `NullNumericVal`, `NullNumericStr` | `nsql.Numeric24Val`, `Numeric24Str`, `NullNumeric24Val`, `NullNumeric24Str` |
+| `Numeric` | `numeric.N192`, or `n192.Numeric` |
+| `FromString`, `FromInt`, `FromFloat64`, `Sum`, `NaN()`, `One`, `Zero`, `ValidateIntRange`, `ValidateFloatRange` | the same name with the prefix `N192`: `N192FromString` and so on. In package `n192` they have their plain names |
+| `nsql.NumericVal`, `NumericStr`, `NullNumericVal`, `NullNumericStr` | the same names in `encoding/nsql/sqln192` |
 
-`Numeric24.Numeric()` and `Numeric.Numeric24()` convert between the two.
-Widening is exact. Narrowing gives an overflow if the value does not fit.
+`numeric.FromN192(x)` and `n.N192()` convert between the two. Widening is
+exact. Narrowing gives an overflow if the value does not fit.
 
 ### A result with no mark is exactly right
 
@@ -119,7 +124,7 @@ What changes for existing code:
 | `0 / x`, and `DivRem(0, x)`, for an approximate `x` | `0` | `~~0`: an approximate divisor may be zero |
 | `0 * x`, for an approximate `x` or a `~<` overflow | `0` | `~~0`: such a value may stand for no number at all, as the quotient of a division truly by zero does. Zero times a truncated value is still `0` |
 | `x.Pow(0)`, for an approximate `x` or a `~<` overflow | `1` | `~~1`, for the same reason. A truncated value to the power zero is still `1` |
-| The text of a `Numeric24` overflow, read as a `Numeric` by `FromString`, `UnmarshalText`, `UnmarshalJSON` or a database text column | an overflow of a `Numeric`: a claim that the value is at least 10^36 | `NaN`, as `.Numeric()` gives for the same value. Other text after `<` reads as before |
+| The text of an `N192` overflow, read as a `Numeric` by `FromString`, `UnmarshalText`, `UnmarshalJSON` or a database text column | an overflow of a `Numeric`: a claim that the value is at least 10^36 | `NaN`, as `.Numeric()` gives for the same value. Other text after `<` reads as before |
 | `Band`, two approximate zeros of opposite sign in one band | the sign of whichever came first | `~~0`, in any order |
 | `StringFixed`, `%f` and `%d` of a value that shows as zero | a minus sign for approximate values, and for a truncated negative zero at 36 places | no sign |
 | `Pow` of an inexact value | `~` | `~~`, apart from the first power |
@@ -274,9 +279,9 @@ be called from outside the package.
   marshalling interfaces themselves, so `Valid` survives encoding as text,
   XML or gob. An invalid value is empty text, or a single zero byte.
 - `encoding/nproto`, a module of its own, carries both types in protocol
-  buffer messages. `numeric.v1.Numeric` and `numeric.v1.Numeric24` hold the
-  fixed binary form and lose nothing; `New`, `New24`, `Set`, `AsNumeric` and
-  `AsNumeric24` convert. `NewDecimal`, `FromDecimal` and their `Numeric24`
+  buffer messages. `numeric.v1.N256` and `numeric.v1.N192` hold the
+  fixed binary form and lose nothing; `NewN256`, `NewN192`, `Set`, `AsN256` and
+  `AsN192` convert. `NewDecimalN256`, `FromDecimalN256` and their `N192`
   forms convert to and from Google's standard `google.type.Decimal`, strictly:
   only an exact number passes in either direction. The main module still has
   no dependencies.
@@ -375,7 +380,7 @@ arm64, and to 15.7 ns on the limb storage used elsewhere.
   rounding by a model of the values a mark could stand for, and sums with
   inexact values among the operands by the interval oracle.
 - `laws_test.go` checks the laws of arithmetic between the operations, with
-  no oracle, and that `Numeric` and `Numeric24`, whose multiply and divide are
+  no oracle, and that `Numeric` and `N192`, whose multiply and divide are
   separate code, agree on every operation.
 - The tests pass on 32-bit x86 and ARM, big-endian s390x, riscv64 and amd64
   under emulation (`scripts/platforms.sh`). CI runs them on Go 1.27.0, the

@@ -127,8 +127,8 @@ func TestPowAgainstBig(t *testing.T) {
 	if quick() {
 		n = 4_000
 	}
-	t.Run("Numeric24", func(t *testing.T) { testPow(t, kind24, n, false) })
-	t.Run("Numeric", func(t *testing.T) { testPow(t, kind32, n, false) })
+	t.Run("N192", func(t *testing.T) { testPow(t, kind192, n, false) })
+	t.Run("Numeric", func(t *testing.T) { testPow(t, kind256, n, false) })
 }
 
 // TestPowPrecisionSteps lowers the working precision so that the later steps,
@@ -147,8 +147,8 @@ func TestPowPrecisionSteps(t *testing.T) {
 		// A full ladder ending at the maximum must never give up.
 		mayGiveUp := steps[len(steps)-1] != wideMaxFrac
 		t.Run(fmt.Sprint(steps), func(t *testing.T) {
-			testPow(t, kind24, n, mayGiveUp)
-			testPow(t, kind32, n, mayGiveUp)
+			testPow(t, kind192, n, mayGiveUp)
+			testPow(t, kind256, n, mayGiveUp)
 		})
 	}
 
@@ -158,7 +158,7 @@ func TestPowPrecisionSteps(t *testing.T) {
 	gaveUp := 0
 	r := seeded(5)
 	for range 2000 {
-		if kind24.must(t, kind24.powBase(t, r)).Pow(7).IsNaN() {
+		if kind192.must(t, kind192.powBase(t, r)).Pow(7).IsNaN() {
 			gaveUp++
 		}
 	}
@@ -209,7 +209,7 @@ func testPowSpecial[T num[T]](t *testing.T, k kind[T]) {
 		{"1.000000000000000000000000000000000001", math.MaxInt, "~1.000000000000000009223372036854775849"},
 		{"1.000000000000000000000000000000000001", math.MinInt, "~0.999999999999999990776627963145224234"},
 
-		// Numeric24Zero exponent.
+		// N192Zero exponent.
 		{"0", 0, "1"},
 		{"123.456", 0, "1"},
 		{"<1", 0, "1"},
@@ -220,7 +220,7 @@ func testPowSpecial[T num[T]](t *testing.T, k kind[T]) {
 		{"~-<1", 0, "~~1"},
 		{"NaN", 0, "NaN"},
 
-		// Numeric24Zero base.
+		// N192Zero base.
 		{"0", 5, "0"},
 		{"0", -5, "NaN"},
 		{"~0", 3, "~0"},
@@ -270,20 +270,20 @@ func testPowSpecial[T num[T]](t *testing.T, k kind[T]) {
 		t.Errorf("%s 10^%d = %s, want overflow", k.name, k.wholeDigits, got)
 	}
 	// The reciprocal of the smallest value is the first power of ten out of
-	// range for Numeric and far out of range for Numeric24.
+	// range for Numeric and far out of range for N192.
 	tiny := k.must(t, "0.000000000000000000000000000000000001")
 	if got := tiny.Pow(-1); !got.HasOverflow() {
 		t.Errorf("%s (1e-36)^-1 = %s, want overflow", k.name, got)
 	}
 }
 
-func TestPowSpecial(t *testing.T) { run(t, testPowSpecial[Numeric24], testPowSpecial[Numeric]) }
+func TestPowSpecial(t *testing.T) { run(t, testPowSpecial[N192], testPowSpecial[Numeric]) }
 
 // TestPowIsNotRepeatedMultiplication pins the property that distinguishes Pow
 // from a loop of Mul: one truncation, not one per step.
 func TestPowIsNotRepeatedMultiplication(t *testing.T) {
-	x := Numeric24MustFromString("1.000000000000000000000000000000000001")
-	loop := Numeric24FromInt(1)
+	x := N192MustFromString("1.000000000000000000000000000000000001")
+	loop := N192FromInt(1)
 	for range 1000 {
 		loop = loop.Mul(x)
 	}
@@ -296,8 +296,8 @@ func TestPowIsNotRepeatedMultiplication(t *testing.T) {
 		t.Log("the loop happened to agree for this input")
 	}
 
-	third := Numeric24FromInt(1).Div(Numeric24FromInt(3)).Round(36, RoundTowards)
-	loop = Numeric24FromInt(1)
+	third := N192FromInt(1).Div(N192FromInt(3)).Round(36, RoundTowards)
+	loop = N192FromInt(1)
 	for range 30 {
 		loop = loop.Mul(third)
 	}
@@ -424,8 +424,8 @@ func TestSumAvgAgainstBig(t *testing.T) {
 	if quick() {
 		n = 5_000
 	}
-	t.Run("Numeric24", func(t *testing.T) { testSumAvg(t, kind24, n) })
-	t.Run("Numeric", func(t *testing.T) { testSumAvg(t, kind32, n) })
+	t.Run("N192", func(t *testing.T) { testSumAvg(t, kind192, n) })
+	t.Run("Numeric", func(t *testing.T) { testSumAvg(t, kind256, n) })
 }
 
 func testSumAvgSpecial[T num[T]](t *testing.T, k kind[T]) {
@@ -505,7 +505,7 @@ func testSumAvgSpecial[T num[T]](t *testing.T, k kind[T]) {
 }
 
 func TestSumAvgSpecial(t *testing.T) {
-	run(t, testSumAvgSpecial[Numeric24], testSumAvgSpecial[Numeric])
+	run(t, testSumAvgSpecial[N192], testSumAvgSpecial[Numeric])
 }
 
 // powTry is normally reached only after powNative has given up, so its exact
@@ -523,8 +523,8 @@ func TestPowTryExact(t *testing.T) {
 			{"0.1", 36, "0.000000000000000000000000000000000001"},
 			{"10", 17, "100000000000000000"},
 		} {
-			x := Numeric24MustFromString(tc.base).limbs()
-			var zl f24
+			x := N192MustFromString(tc.base).limbs()
+			var zl f192
 			work := make([]uint32, 5*(wideWhole+frac))
 			st := powTry(zl[:], x[:], tc.exp, false, frac, work)
 			z := zl.pack()
@@ -543,7 +543,7 @@ func TestPowTryExact(t *testing.T) {
 // full, which takes more values than a test can add: start from full ones.
 func TestWideSumCarryRipple(t *testing.T) {
 	var acc wideSum
-	guard := len(acc.pos) - len(f32{})
+	guard := len(acc.pos) - len(f256{})
 	for i := 1; i < len(acc.pos); i++ {
 		acc.pos[i] = maxLimb
 	}
@@ -557,7 +557,7 @@ func TestWideSumCarryRipple(t *testing.T) {
 			t.Fatalf("limb %d (guard limbs end at %d) was not cleared by the carry: %v", i, guard, acc.pos)
 		}
 	}
-	var zl f32
+	var zl f256
 	acc.sum(zl[:])
 	z := zl.pack()
 	if !z.HasOverflow() || z.Sign() < 0 {

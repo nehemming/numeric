@@ -194,16 +194,16 @@ func TestDatabaseRoundTripExact(t *testing.T) {
 				t.Errorf("%s(%s) came back as %v, error %v", name, in, got, err)
 			}
 		}
-		got1, err := roundTrip(db, "k", Numeric24Val{Numeric: n})
-		check("Numeric24Val", got1, err)
-		got2, err := roundTrip(db, "k", Numeric24Str{Numeric: n})
-		check("Numeric24Str", got2, err)
-		got3, err := roundTrip(db, "k", NullNumeric24Val{Numeric: n, Valid: true})
-		check("NullNumeric24Val", got3, err)
-		got4, err := roundTrip(db, "k", NullNumeric24Str{Numeric: n, Valid: true})
-		check("NullNumeric24Str", got4, err)
+		got1, err := roundTrip(db, "k", N192Val{Numeric: n})
+		check("N192Val", got1, err)
+		got2, err := roundTrip(db, "k", N192Str{Numeric: n})
+		check("N192Str", got2, err)
+		got3, err := roundTrip(db, "k", NullN192Val{Numeric: n, Valid: true})
+		check("NullN192Val", got3, err)
+		got4, err := roundTrip(db, "k", NullN192Str{Numeric: n, Valid: true})
+		check("NullN192Str", got4, err)
 		if !got3.Valid || !got4.Valid {
-			t.Errorf("a nullable Numeric24 adapter (%s) came back invalid", in)
+			t.Errorf("a nullable N192 adapter (%s) came back invalid", in)
 		}
 	}
 }
@@ -255,31 +255,31 @@ func TestDatabaseMarkedValues(t *testing.T) {
 	}
 
 	// The compact type follows the same rules through all four adapters.
-	big24 := numeric.N192MustFromString("1e10")
+	big192 := numeric.N192MustFromString("1e10")
 	for name, n := range map[string]numeric.N192{
 		"NaN":      numeric.N192NaN(),
 		"inexact":  numeric.N192FromInt(1).Div(numeric.N192FromInt(3)),
-		"overflow": big24.Mul(big24),
+		"overflow": big192.Mul(big192),
 	} {
 		if n.IsExact() {
 			t.Fatalf("%s: %v is an exact number; the test is wrong", name, n)
 		}
-		if _, err := db.Exec("put k", Numeric24Val{Numeric: n}); !errors.Is(err, ErrIsUnderOverNaN) {
-			t.Errorf("Exec(Numeric24Val %s): error %v, want ErrIsUnderOverNaN", name, err)
+		if _, err := db.Exec("put k", N192Val{Numeric: n}); !errors.Is(err, ErrIsUnderOverNaN) {
+			t.Errorf("Exec(N192Val %s): error %v, want ErrIsUnderOverNaN", name, err)
 		}
-		if _, err := db.Exec("put k", NullNumeric24Val{Numeric: n, Valid: true}); !errors.Is(err, ErrIsUnderOverNaN) {
-			t.Errorf("Exec(NullNumeric24Val %s): error %v, want ErrIsUnderOverNaN", name, err)
+		if _, err := db.Exec("put k", NullN192Val{Numeric: n, Valid: true}); !errors.Is(err, ErrIsUnderOverNaN) {
+			t.Errorf("Exec(NullN192Val %s): error %v, want ErrIsUnderOverNaN", name, err)
 		}
-		if got, err := roundTrip(db, "k", Numeric24Str{Numeric: n}); err != nil || got.String() != n.String() {
-			t.Errorf("Numeric24Str(%s) came back as %v, error %v", name, got, err)
+		if got, err := roundTrip(db, "k", N192Str{Numeric: n}); err != nil || got.String() != n.String() {
+			t.Errorf("N192Str(%s) came back as %v, error %v", name, got, err)
 		}
-		got, err := roundTrip(db, "k", NullNumeric24Str{Numeric: n, Valid: true})
+		got, err := roundTrip(db, "k", NullN192Str{Numeric: n, Valid: true})
 		if err != nil || got.String() != n.String() || !got.Valid {
-			t.Errorf("NullNumeric24Str(%s) came back as %v, error %v", name, got, err)
+			t.Errorf("NullN192Str(%s) came back as %v, error %v", name, got, err)
 		}
-		keep := NullNumeric24Val{Numeric: numeric.N192FromInt(7), Valid: true}
+		keep := NullN192Val{Numeric: numeric.N192FromInt(7), Valid: true}
 		if err := db.QueryRow("get k").Scan(&keep); err == nil || keep.String() != "7" {
-			t.Errorf("Scan(%s) into NullNumeric24Val: error %v, receiver %v", name, err, keep)
+			t.Errorf("Scan(%s) into NullN192Val: error %v, receiver %v", name, err, keep)
 		}
 	}
 }
@@ -303,9 +303,9 @@ func TestDatabaseNull(t *testing.T) {
 	if err != nil || gotStr.Valid {
 		t.Errorf("NullNumericStr{} came back as %v valid %v, error %v", gotStr, gotStr.Valid, err)
 	}
-	got24, err := roundTrip(db, "k", NullNumeric24Val{})
-	if err != nil || got24.Valid {
-		t.Errorf("NullNumeric24Val{} came back valid %v, error %v", got24.Valid, err)
+	got192, err := roundTrip(db, "k", NullN192Val{})
+	if err != nil || got192.Valid {
+		t.Errorf("NullN192Val{} came back valid %v, error %v", got192.Valid, err)
 	}
 
 	// A valid zero is not NULL.
@@ -356,17 +356,17 @@ func TestDatabaseColumnKinds(t *testing.T) {
 		case tc.want != "" && (err != nil || got.String() != tc.want):
 			t.Errorf("Scan(%#v) into NumericVal gave %v, error %v, want %s", tc.raw, got, err, tc.want)
 		}
-		got24, err := scanAs[Numeric24Val](db, "k", tc.raw)
+		got192, err := scanAs[N192Val](db, "k", tc.raw)
 		switch {
 		case tc.want == "-9223372036854775808":
 			// Beyond the 18 whole digits of the compact type.
 			if err == nil {
-				t.Errorf("Scan(%#v) into Numeric24Val gave %v, want an error", tc.raw, got24)
+				t.Errorf("Scan(%#v) into N192Val gave %v, want an error", tc.raw, got192)
 			}
 		case tc.want == "" && err == nil:
-			t.Errorf("Scan(%#v) into Numeric24Val gave %v, want an error", tc.raw, got24)
-		case tc.want != "" && (err != nil || got24.String() != tc.want):
-			t.Errorf("Scan(%#v) into Numeric24Val gave %v, error %v, want %s", tc.raw, got24, err, tc.want)
+			t.Errorf("Scan(%#v) into N192Val gave %v, want an error", tc.raw, got192)
+		case tc.want != "" && (err != nil || got192.String() != tc.want):
+			t.Errorf("Scan(%#v) into N192Val gave %v, error %v, want %s", tc.raw, got192, err, tc.want)
 		}
 	}
 	if _, err := scanAs[NumericVal](db, "k", true); !errors.Is(err, ErrCannotCoerceScannedType) {

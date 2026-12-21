@@ -17,11 +17,11 @@ import (
 // may panic, and whatever is accepted must be a value that goes back into a
 // message and comes out the same.
 func FuzzBinaryMessage(f *testing.F) {
-	for _, text := range kind32.special() {
+	for _, text := range kind256.special() {
 		n, _ := numeric.FromString(text)
-		wire, _ := proto.Marshal(nproto.New(n))
+		wire, _ := proto.Marshal(nproto.NewN256(n))
 		f.Add(wire)
-		wire, _ = proto.Marshal(nproto.New24(n.N192()))
+		wire, _ = proto.Marshal(nproto.NewN192(n.N192()))
 		f.Add(wire)
 	}
 	f.Add([]byte{})
@@ -30,7 +30,7 @@ func FuzzBinaryMessage(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data []byte) {
 		// The bytes as the value itself, and as a whole message.
 		checkBinary(t, data)
-		var m nproto.Numeric
+		var m nproto.N256
 		if proto.Unmarshal(data, &m) == nil {
 			checkBinary(t, m.GetValue())
 		}
@@ -39,50 +39,50 @@ func FuzzBinaryMessage(f *testing.F) {
 
 func checkBinary(t *testing.T, value []byte) {
 	t.Helper()
-	n, err := (&nproto.Numeric{Value: value}).AsNumeric()
-	n24, err24 := (&nproto.Numeric24{Value: value}).AsNumeric24()
+	n, err := (&nproto.N256{Value: value}).AsN256()
+	v192, err192 := (&nproto.N192{Value: value}).AsN192()
 	wantErr := len(value) != 0 && len(value) != 24 && len(value) != 32
-	if wantErr && (err == nil || err24 == nil) {
-		t.Fatalf("%d bytes accepted: %v, %v", len(value), err, err24)
+	if wantErr && (err == nil || err192 == nil) {
+		t.Fatalf("%d bytes accepted: %v, %v", len(value), err, err192)
 	}
-	if (err == nil) != (err24 == nil) {
-		t.Fatalf("%x: Numeric says %v, Numeric24 says %v", value, err, err24)
+	if (err == nil) != (err192 == nil) {
+		t.Fatalf("%x: Numeric says %v, N192 says %v", value, err, err192)
 	}
 	if err != nil {
-		if !n.IsNaN() || !n24.IsNaN() {
-			t.Fatalf("%x: refused, but read as %s and %s", value, n, n24)
+		if !n.IsNaN() || !v192.IsNaN() {
+			t.Fatalf("%x: refused, but read as %s and %s", value, n, v192)
 		}
 
 		return
 	}
 	// What was read is a value the library writes: it goes round unchanged.
-	back, err := nproto.New(n).AsNumeric()
+	back, err := nproto.NewN256(n).AsN256()
 	if err != nil || back.String() != n.String() {
 		t.Fatalf("%x read as %s, which came back as %s, %v", value, n, back, err)
 	}
-	back24, err := nproto.New24(n24).AsNumeric24()
-	if err != nil || back24.String() != n24.String() {
-		t.Fatalf("%x read as %s, which came back as %s, %v", value, n24, back24, err)
+	back192, err := nproto.NewN192(v192).AsN192()
+	if err != nil || back192.String() != v192.String() {
+		t.Fatalf("%x read as %s, which came back as %s, %v", value, v192, back192, err)
 	}
 	// The two readers agree wherever the narrow type can hold the value.
 	switch len(value) {
 	case 24:
-		if n.String() != numeric.FromN192(n24).String() {
-			t.Fatalf("%x: 24 bytes read as %s by Numeric and %s by Numeric24", value, n, n24)
+		if n.String() != numeric.FromN192(v192).String() {
+			t.Fatalf("%x: 24 bytes read as %s by Numeric and %s by N192", value, n, v192)
 		}
 	case 32:
-		if n24.String() != n.N192().String() {
-			t.Fatalf("%x: 32 bytes read as %s by Numeric and %s by Numeric24", value, n, n24)
+		if v192.String() != n.N192().String() {
+			t.Fatalf("%x: 32 bytes read as %s by Numeric and %s by N192", value, n, v192)
 		}
 	default:
-		if !n.IsZero() || !n.IsExact() || !n24.IsZero() || !n24.IsExact() {
-			t.Fatalf("no bytes read as %s and %s", n, n24)
+		if !n.IsZero() || !n.IsExact() || !v192.IsZero() || !v192.IsExact() {
+			t.Fatalf("no bytes read as %s and %s", n, v192)
 		}
 	}
 	// Reading must not keep or change the caller's bytes.
 	kept := bytes.Clone(value)
-	m := &nproto.Numeric{Value: value}
-	if _, err := m.AsNumeric(); err != nil || !bytes.Equal(value, kept) {
+	m := &nproto.N256{Value: value}
+	if _, err := m.AsN256(); err != nil || !bytes.Equal(value, kept) {
 		t.Fatalf("reading changed the bytes: %x to %x", kept, value)
 	}
 }
@@ -102,14 +102,14 @@ func FuzzDecimal(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {
-		n, err := nproto.FromDecimal(&decimal.Decimal{Value: s})
-		n24, err24 := nproto.FromDecimal24(&decimal.Decimal{Value: s})
+		n, err := nproto.FromDecimalN256(&decimal.Decimal{Value: s})
+		v192, err192 := nproto.FromDecimalN192(&decimal.Decimal{Value: s})
 		if err != nil {
 			if !n.IsNaN() {
 				t.Fatalf("%q refused, but read as %s", s, n)
 			}
-			if err24 == nil {
-				t.Fatalf("%q refused by Numeric and read as %s by Numeric24", s, n24)
+			if err192 == nil {
+				t.Fatalf("%q refused by Numeric and read as %s by N192", s, v192)
 			}
 
 			return
@@ -136,16 +136,16 @@ func FuzzDecimal(f *testing.F) {
 				t.Fatalf("%q read as %s", s, n)
 			}
 		}
-		d, err := nproto.NewDecimal(n)
+		d, err := nproto.NewDecimalN256(n)
 		if err != nil {
-			t.Fatalf("NewDecimal(%s) from %q: %v", n, s, err)
+			t.Fatalf("NewDecimalN256(%s) from %q: %v", n, s, err)
 		}
-		if back, err := nproto.FromDecimal(d); err != nil || back.String() != n.String() || d.GetValue() != n.String() {
+		if back, err := nproto.FromDecimalN256(d); err != nil || back.String() != n.String() || d.GetValue() != n.String() {
 			t.Fatalf("%q read as %s, written as %q, read back as %s, %v", s, n, d.GetValue(), back, err)
 		}
 		// The narrow type accepts it exactly when it fits, with the same value.
-		if fits := n.N192().IsExact(); fits != (err24 == nil) || (fits && numeric.FromN192(n24).String() != n.String()) {
-			t.Fatalf("%q: Numeric reads %s, Numeric24 reads %s, %v", s, n, n24, err24)
+		if fits := n.N192().IsExact(); fits != (err192 == nil) || (fits && numeric.FromN192(v192).String() != n.String()) {
+			t.Fatalf("%q: Numeric reads %s, N192 reads %s, %v", s, n, v192, err192)
 		}
 	})
 }

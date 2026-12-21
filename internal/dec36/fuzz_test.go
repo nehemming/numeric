@@ -87,30 +87,30 @@ func FuzzParse(f *testing.F) {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, in string) {
-		n, err := Numeric24FromString(in)
-		checkParsed(t, kind24, in, n, err)
-		nb, errb := Numeric24FromBytes([]byte(in))
+		n, err := N192FromString(in)
+		checkParsed(t, kind192, in, n, err)
+		nb, errb := N192FromBytes([]byte(in))
 		if nb != n || (err == nil) != (errb == nil) {
-			t.Fatalf("Numeric24FromBytes(%q) = %s, %v; Numeric24FromString gave %s, %v", in, nb, errb, n, err)
+			t.Fatalf("N192FromBytes(%q) = %s, %v; N192FromString gave %s, %v", in, nb, errb, n, err)
 		}
 
-		w, err32 := FromString(in)
-		checkParsed(t, kind32, in, w, err32)
+		w, err256 := FromString(in)
+		checkParsed(t, kind256, in, w, err256)
 		wb, errb := FromBytes([]byte(in))
-		if wb != w || (err32 == nil) != (errb == nil) {
-			t.Fatalf("FromBytes(%q) = %s, %v; FromString gave %s, %v", in, wb, errb, w, err32)
+		if wb != w || (err256 == nil) != (errb == nil) {
+			t.Fatalf("FromBytes(%q) = %s, %v; FromString gave %s, %v", in, wb, errb, w, err256)
 		}
 
 		// The two widths accept the same language and agree wherever the
 		// narrow one can hold the value.
-		if (err == nil) != (err32 == nil) {
-			t.Fatalf("%q: Numeric24 error %v, Numeric error %v", in, err, err32)
+		if (err == nil) != (err256 == nil) {
+			t.Fatalf("%q: N192 error %v, Numeric error %v", in, err, err256)
 		}
 		if err != nil {
 			return
 		}
 		if !n.HasOverflow() && n.String() != w.String() {
-			t.Fatalf("%q: Numeric24 %s, Numeric %s", in, n, w)
+			t.Fatalf("%q: N192 %s, Numeric %s", in, n, w)
 		}
 
 		// The Append forms write the same text as the string forms, in place
@@ -121,7 +121,7 @@ func FuzzParse(f *testing.F) {
 		checkAppend(t, spare, n.String(), func(b []byte) []byte { out, _ := n.AppendText(b); return out })
 		checkAppend(t, spare, w.StringFixed(places), func(b []byte) []byte { return w.AppendFixed(b, places) })
 		checkAppend(t, spare, n.StringFixed(places), func(b []byte) []byte { return n.AppendFixed(b, places) })
-		if !n.HasOverflow() && n.Numeric().Numeric24() != n {
+		if !n.HasOverflow() && n.Numeric().N192() != n {
 			t.Fatalf("%q: %s changed on the way through Numeric", in, n)
 		}
 		// Narrowing gives what the narrow parse gave. When that is an overflow
@@ -133,11 +133,11 @@ func FuzzParse(f *testing.F) {
 		// the narrow type's own overflow, written with a "<". It says only
 		// that a value is beyond the narrow range, which the wide type cannot
 		// place, and NaN stays NaN when narrowed.
-		narrowed := w.Numeric24()
+		narrowed := w.N192()
 		switch {
 		case n.HasOverflow() && w.IsNaN():
 			if !strings.Contains(in, "<") || !narrowed.IsNaN() {
-				t.Fatalf("%q: Numeric24 %s, Numeric %s narrowed to %s, want NaN for overflow text only", in, n, w, narrowed)
+				t.Fatalf("%q: N192 %s, Numeric %s narrowed to %s, want NaN for overflow text only", in, n, w, narrowed)
 			}
 		case n.HasOverflow():
 			if !narrowed.HasOverflow() || narrowed.Sign() != n.Sign() {
@@ -188,14 +188,14 @@ func FuzzArithmetic(f *testing.F) {
 		f.Add(s, fuzzSeeds[(i*7+3)%len(fuzzSeeds)])
 	}
 	f.Fuzz(func(t *testing.T, a, b string) {
-		if xs, ok := finite(kind24, a); ok {
-			if ys, ok := finite(kind24, b); ok {
-				checkArithmetic(t, kind24, xs, ys)
+		if xs, ok := finite(kind192, a); ok {
+			if ys, ok := finite(kind192, b); ok {
+				checkArithmetic(t, kind192, xs, ys)
 			}
 		}
-		if xs, ok := finite(kind32, a); ok {
-			if ys, ok := finite(kind32, b); ok {
-				checkArithmetic(t, kind32, xs, ys)
+		if xs, ok := finite(kind256, a); ok {
+			if ys, ok := finite(kind256, b); ok {
+				checkArithmetic(t, kind256, xs, ys)
 			}
 		}
 	})
@@ -208,18 +208,18 @@ func FuzzRound(f *testing.F) {
 	f.Fuzz(func(t *testing.T, a, b string, places int, mode uint8) {
 		m := allModes[int(mode)%len(allModes)]
 		// Any places value must be safe; the oracle only needs a sane range.
-		if xs, ok := finite(kind24, a); ok {
-			_ = kind24.must(t, xs).Round(places, m)
-			_ = kind24.must(t, xs).StringFixed(places)
-			if ys, ok := finite(kind24, b); ok && places > -1000 && places < 1000 {
-				checkRounding(t, kind24, xs, ys, places, m)
+		if xs, ok := finite(kind192, a); ok {
+			_ = kind192.must(t, xs).Round(places, m)
+			_ = kind192.must(t, xs).StringFixed(places)
+			if ys, ok := finite(kind192, b); ok && places > -1000 && places < 1000 {
+				checkRounding(t, kind192, xs, ys, places, m)
 			}
 		}
-		if xs, ok := finite(kind32, a); ok {
-			_ = kind32.must(t, xs).Round(places, m)
-			_ = kind32.must(t, xs).StringFixed(places)
-			if ys, ok := finite(kind32, b); ok && places > -1000 && places < 1000 {
-				checkRounding(t, kind32, xs, ys, places, m)
+		if xs, ok := finite(kind256, a); ok {
+			_ = kind256.must(t, xs).Round(places, m)
+			_ = kind256.must(t, xs).StringFixed(places)
+			if ys, ok := finite(kind256, b); ok && places > -1000 && places < 1000 {
+				checkRounding(t, kind256, xs, ys, places, m)
 			}
 		}
 	})
@@ -242,7 +242,7 @@ func checkBinary[T num[T], P numPtr[T]](t *testing.T, k kind[T], data []byte) {
 
 func FuzzBinary(f *testing.F) {
 	for _, s := range fuzzSeeds {
-		if n, err := Numeric24FromString(s); err == nil {
+		if n, err := N192FromString(s); err == nil {
 			b, _ := n.MarshalBinary()
 			f.Add(b)
 		}
@@ -256,8 +256,8 @@ func FuzzBinary(f *testing.F) {
 	f.Add([]byte(strings.Repeat("\xff", 24)))
 	f.Add([]byte(strings.Repeat("\xff", 32)))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		checkBinary(t, kind24, data)
-		checkBinary(t, kind32, data)
+		checkBinary(t, kind192, data)
+		checkBinary(t, kind256, data)
 	})
 }
 
@@ -270,16 +270,16 @@ func FuzzPow(f *testing.F) {
 	f.Add("3", -1)
 	f.Fuzz(func(t *testing.T, a string, e int) {
 		// Any exponent must be safe; math/big can only confirm modest ones.
-		if xs, ok := finite(kind24, a); ok {
-			_ = kind24.must(t, xs).Pow(e)
+		if xs, ok := finite(kind192, a); ok {
+			_ = kind192.must(t, xs).Pow(e)
 			if e > -400 && e < 400 {
-				checkPow(t, kind24, xs, e, false)
+				checkPow(t, kind192, xs, e, false)
 			}
 		}
-		if xs, ok := finite(kind32, a); ok {
-			_ = kind32.must(t, xs).Pow(e)
+		if xs, ok := finite(kind256, a); ok {
+			_ = kind256.must(t, xs).Pow(e)
 			if e > -400 && e < 400 {
-				checkPow(t, kind32, xs, e, false)
+				checkPow(t, kind256, xs, e, false)
 			}
 		}
 	})
@@ -295,8 +295,8 @@ func FuzzMarks(f *testing.F) {
 			uint8(i), int8(i-3), int8(i-20), uint8(i))
 	}
 	f.Fuzz(func(t *testing.T, a, b, c, q string, marks uint8, e, places int8, mode uint8) {
-		fuzzMarks(t, kind24, a, b, c, q, marks, e, places, mode)
-		fuzzMarks(t, kind32, a, b, c, q, marks, e, places, mode)
+		fuzzMarks(t, kind192, a, b, c, q, marks, e, places, mode)
+		fuzzMarks(t, kind256, a, b, c, q, marks, e, places, mode)
 	})
 }
 

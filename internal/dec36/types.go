@@ -1,11 +1,11 @@
 package dec36
 
 // numeric.go is the single source for the methods of both types.
-// numeric24.go is generated from it: run "go generate" after changing
-// numeric.go, and never edit numeric24.go by hand. A test fails if the two
+// n192.go is generated from it: run "go generate" after changing
+// numeric.go, and never edit n192.go by hand. A test fails if the two
 // drift apart.
 //
-// The storage of the two types, store and store24, is generated too, in two
+// The storage of the two types, store and store192, is generated too, in two
 // forms of which the build picks one: see limbs.go.
 
 // Numeric is a signed decimal fixed-point number with 36 digits before the
@@ -24,35 +24,35 @@ type Numeric struct {
 	s store
 }
 
-// Numeric24 is the compact form of Numeric: 18 digits before the decimal
+// N192 is the compact form of Numeric: 18 digits before the decimal
 // point and 36 after it, held in 24 bytes.
 //
 // It can represent every multiple of 1e-36 with a magnitude below 1e18. It
 // has the same decimal places as Numeric and half the whole digits, so every
-// finite Numeric24 converts to a Numeric without loss. It behaves exactly as
+// finite N192 converts to a Numeric without loss. It behaves exactly as
 // Numeric does in every other respect, and has the same methods. Its
-// package-level functions carry the type name: Numeric24FromString,
-// Numeric24Sum and so on.
-type Numeric24 struct {
-	s store24
+// package-level functions carry the type name: N192FromString,
+// N192Sum and so on.
+type N192 struct {
+	s store192
 }
 
 // The limb arrays the general routines work on. See limbs.go for the layout.
 type (
-	f24 [6]uint32
-	f32 [8]uint32
+	f192 [6]uint32
+	f256 [8]uint32
 )
 
 // Numeric returns n as a Numeric. The conversion of a finite value is always
 // exact and keeps its inexact marks. An overflow becomes NaN: its magnitude is
 // unknown, and may well be within the wider range.
-func (n Numeric24) Numeric() Numeric {
+func (n N192) Numeric() Numeric {
 	return n.wide()
 }
 
-// Numeric24 returns n as a Numeric24. If the whole part of n needs more than
+// N192 returns n as an N192. If the whole part of n needs more than
 // 18 digits the result is an overflow; otherwise the conversion is exact.
-func (n Numeric) Numeric24() Numeric24 {
+func (n Numeric) N192() N192 {
 	return n.narrow()
 }
 

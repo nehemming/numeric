@@ -19,16 +19,16 @@ package dec36
 const packed = false
 
 // store is the storage of a Numeric.
-type store struct{ z f32 }
+type store struct{ z f256 }
 
 // limbs returns the limbs of n.
-func (n Numeric) limbs() f32 { return n.s.z }
+func (n Numeric) limbs() f256 { return n.s.z }
 
 // unpack sets z to the limbs of n.
-func (n Numeric) unpack(z *f32) { *z = n.s.z }
+func (n Numeric) unpack(z *f256) { *z = n.s.z }
 
 // pack returns the value whose limbs are z.
-func (z *f32) pack() Numeric { return Numeric{store{*z}} }
+func (z *f256) pack() Numeric { return Numeric{store{*z}} }
 
 // flags returns the flags of n, as getFlags does.
 func (n Numeric) flags() uint32 { return getFlags(n.s.z[:]) }
@@ -113,31 +113,31 @@ func (n Numeric) int64() (v int64, ok bool) { return toInt64(n.s.z[:]) }
 
 func (n Numeric) float64() float64 { return toFloat64(n.s.z[:]) }
 
-// f32FromInt returns v as a Numeric.
-func f32FromInt(v int64) (z Numeric) {
+// f256FromInt returns v as a Numeric.
+func f256FromInt(v int64) (z Numeric) {
 	fromInt64(z.s.z[:], v)
 	return z
 }
 
-// store24 is the storage of a Numeric24.
-type store24 struct{ z f24 }
+// store192 is the storage of a N192.
+type store192 struct{ z f192 }
 
 // limbs returns the limbs of n.
-func (n Numeric24) limbs() f24 { return n.s.z }
+func (n N192) limbs() f192 { return n.s.z }
 
 // unpack sets z to the limbs of n.
-func (n Numeric24) unpack(z *f24) { *z = n.s.z }
+func (n N192) unpack(z *f192) { *z = n.s.z }
 
 // pack returns the value whose limbs are z.
-func (z *f24) pack() Numeric24 { return Numeric24{store24{*z}} }
+func (z *f192) pack() N192 { return N192{store192{*z}} }
 
 // flags returns the flags of n, as getFlags does.
-func (n Numeric24) flags() uint32 { return getFlags(n.s.z[:]) }
+func (n N192) flags() uint32 { return getFlags(n.s.z[:]) }
 
-func (n Numeric24) isNaN() bool { return n.s.z[1]&flagBit != 0 }
+func (n N192) isNaN() bool { return n.s.z[1]&flagBit != 0 }
 
 // isZero reports whether n is zero: no digits, and not NaN.
-func (n Numeric24) isZero() bool {
+func (n N192) isZero() bool {
 	var acc uint32
 	for _, v := range n.s.z {
 		acc |= v
@@ -147,7 +147,7 @@ func (n Numeric24) isZero() bool {
 
 // differ reports whether n and n2 differ in their digits, and whether they
 // differ at all.
-func (n Numeric24) differ(n2 Numeric24) (digits, bits bool) {
+func (n N192) differ(n2 N192) (digits, bits bool) {
 	var diff uint32
 	for i := range n.s.z {
 		diff |= n.s.z[i] ^ n2.s.z[i]
@@ -155,79 +155,79 @@ func (n Numeric24) differ(n2 Numeric24) (digits, bits bool) {
 	return diff&valMask != 0, diff != 0
 }
 
-func (n Numeric24) add(n2 Numeric24) (z Numeric24) {
+func (n N192) add(n2 N192) (z N192) {
 	z.s.z.add(&n.s.z, &n2.s.z, 0)
 	return z
 }
 
-func (n Numeric24) sub(n2 Numeric24) (z Numeric24) {
+func (n N192) sub(n2 N192) (z N192) {
 	z.s.z.add(&n.s.z, &n2.s.z, flagBit)
 	return z
 }
 
-func (n Numeric24) mul(n2 Numeric24) (z Numeric24) {
+func (n N192) mul(n2 N192) (z N192) {
 	z.s.z.mul(&n.s.z, &n2.s.z)
 	return z
 }
 
-func (n Numeric24) cmp(n2 Numeric24) int { return fxCmp(n.s.z[:], n2.s.z[:]) }
+func (n N192) cmp(n2 N192) int { return fxCmp(n.s.z[:], n2.s.z[:]) }
 
-func (n Numeric24) div(n2 Numeric24) (z Numeric24) {
+func (n N192) div(n2 N192) (z N192) {
 	fxDiv(z.s.z[:], n.s.z[:], n2.s.z[:])
 	return z
 }
 
-func (n Numeric24) neg() (z Numeric24) {
+func (n N192) neg() (z N192) {
 	fxNeg(z.s.z[:], n.s.z[:])
 	return z
 }
 
-func (n Numeric24) abs() (z Numeric24) {
+func (n N192) abs() (z N192) {
 	fxAbs(z.s.z[:], n.s.z[:])
 	return z
 }
 
-func (n Numeric24) round(places int, mode RoundMode) (z Numeric24) {
+func (n N192) round(places int, mode RoundMode) (z N192) {
 	fxRound(z.s.z[:], n.s.z[:], places, mode)
 	return z
 }
 
-func (n Numeric24) divRem(n2 Numeric24) (q, r Numeric24) {
+func (n N192) divRem(n2 N192) (q, r N192) {
 	fxDivRem(q.s.z[:], r.s.z[:], n.s.z[:], n2.s.z[:])
 	return q, r
 }
 
-func (n Numeric24) mod(n2 Numeric24) (r Numeric24) {
+func (n N192) mod(n2 N192) (r N192) {
 	fxDivRem(nil, r.s.z[:], n.s.z[:], n2.s.z[:])
 	return r
 }
 
-func (n Numeric24) quantize(quantum Numeric24, mode RoundMode) (z Numeric24) {
+func (n N192) quantize(quantum N192, mode RoundMode) (z N192) {
 	fxQuantize(z.s.z[:], n.s.z[:], quantum.s.z[:], mode)
 	return z
 }
 
 // appendText appends the text of n to b.
-func (n Numeric24) appendText(b []byte) []byte { return appendText(b, n.s.z[:]) }
+func (n N192) appendText(b []byte) []byte { return appendText(b, n.s.z[:]) }
 
-func (n Numeric24) int64() (v int64, ok bool) { return toInt64(n.s.z[:]) }
+func (n N192) int64() (v int64, ok bool) { return toInt64(n.s.z[:]) }
 
-func (n Numeric24) float64() float64 { return toFloat64(n.s.z[:]) }
+func (n N192) float64() float64 { return toFloat64(n.s.z[:]) }
 
-// f24FromInt returns v as a Numeric24.
-func f24FromInt(v int64) (z Numeric24) {
+// f192FromInt returns v as a N192.
+func f192FromInt(v int64) (z N192) {
 	fromInt64(z.s.z[:], v)
 	return z
 }
 
 // wide returns n as a Numeric.
-func (n Numeric24) wide() (z Numeric) {
+func (n N192) wide() (z Numeric) {
 	convert(z.s.z[:], n.s.z[:])
 	return z
 }
 
-// narrow returns n as a Numeric24.
-func (n Numeric) narrow() (z Numeric24) {
+// narrow returns n as an N192.
+func (n Numeric) narrow() (z N192) {
 	convert(z.s.z[:], n.s.z[:])
 	return z
 }
