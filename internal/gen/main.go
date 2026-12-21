@@ -87,6 +87,10 @@ var targets = []target{
 		word("n256", "n192"),
 		word("sqln256", "sqln192"),
 	}},
+	{src: "encoding/nsql/sqln256/sql.go", dst: "encoding/nsql/sqln128/sql.go", rules: []rule{
+		word("n256", "n128"),
+		word("sqln256", "sqln128"),
+	}},
 }
 
 // allTargets lists every generated file: the fixed ones above, the top

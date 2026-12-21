@@ -9,6 +9,7 @@ import (
 
 	"github.com/nehemming/numeric/internal/base"
 	"github.com/nehemming/numeric/internal/dec36"
+	"github.com/nehemming/numeric/n128"
 	"github.com/nehemming/numeric/n192"
 )
 
@@ -697,7 +698,7 @@ func (n *Numeric) UnmarshalBinary(data []byte) error {
 // Format implements fmt.Formatter.
 //
 //	%v %s   the text String returns
-//	%#v     Numeric(text)
+//	%#v     n256.Numeric(text)
 //	%q      the text in double quotes
 //	%d      the whole part, truncated toward zero
 //	%f %F   exact decimal with the given precision (default 6), rounded half
@@ -714,7 +715,7 @@ func (n *Numeric) UnmarshalBinary(data []byte) error {
 // %s a precision, which cuts the text short as it does a string. Any other verb prints the usual
 // %!verb(Numeric=text) notice.
 func (n Numeric) Format(f fmt.State, verb rune) {
-	n.v.Format(f, verb)
+	n.v.FormatAs(f, verb, "n256.Numeric")
 }
 
 // FromN192 returns x as a Numeric. The conversion of a finite value is always
@@ -726,3 +727,14 @@ func FromN192(x n192.Numeric) Numeric { return Numeric{x.Core().Numeric()} }
 // needs more than 18 digits the result is an overflow; otherwise the
 // conversion is exact.
 func (n Numeric) N192() n192.Numeric { return n192.FromCore(n.v.Numeric24()) }
+
+// FromN128 returns x as a Numeric. The conversion of a finite value is always
+// exact and keeps its inexact marks. An overflow becomes NaN: its magnitude is
+// unknown, and may well be within the wider range.
+func FromN128(x n128.Numeric) Numeric { return Numeric{x.Core().Numeric24().Numeric()} }
+
+// N128 returns n as the narrower type of package n128. If the whole part of n
+// needs more than 18 digits the result is an overflow. Decimal places
+// beyond the 18 the narrower type holds are cut off, and the result is
+// marked inexact if any of them was not zero.
+func (n Numeric) N128() n128.Numeric { return n128.FromCore(dec36.Narrow16(n.v.Numeric24())) }

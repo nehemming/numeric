@@ -32,11 +32,54 @@ type decimal struct {
 	whole    int // digits before the decimal point
 	frac     int // digits after it
 	narrower []string
+
+	// narrowed marks the type that has no arithmetic of its own: its
+	// storage is dec36.N16, and each operation is done on implType and cut
+	// short. See N16.
+	narrowed bool
+}
+
+// core is the internal type a value of d holds.
+func (d decimal) core() string {
+	if d.narrowed {
+		return "N16"
+	}
+	return d.implType
+}
+
+// wide gives the expression for v, a public value, as implType.
+func (d decimal) wide(v string) string {
+	if d.narrowed {
+		return v + ".v.Wide()"
+	}
+	return v + ".v"
+}
+
+// wrap gives the expression for e, of implType, as a public value.
+func (d decimal) wrap(e string) string {
+	if d.narrowed {
+		return "Numeric{" + d.impl + ".Narrow16(" + e + ")}"
+	}
+	return "Numeric{" + e + "}"
+}
+
+// own lists what dec36.N16 does itself, by the name it has there: methods
+// under their own name, functions under the name of the one they stand for.
+var own = map[string]string{
+	"Round": "Round", "Quantize": "Quantize",
+	"Numeric24Sum": "N16Sum", "Numeric24Avg": "N16Avg", "Numeric24Parse": "N16Parse", "Numeric24ParseBytes": "N16ParseBytes",
+}
+
+// byHand lists the methods of the narrowed type that its package writes out
+// itself, in extra.go.
+var byHand = map[string]bool{
+	"Truncate": true, "RoundSignificant": true, "AppendBinary": true, "MarshalBinary": true, "UnmarshalBinary": true,
 }
 
 var decimals = []decimal{
-	{pkg: "n256", impl: "dec36", implType: "Numeric", source: "internal/dec36/numeric.go", bytes: 32, whole: 36, frac: 36, narrower: []string{"n192"}},
-	{pkg: "n192", impl: "dec36", implType: "Numeric24", source: "internal/dec36/numeric24.go", bytes: 24, whole: 18, frac: 36},
+	{pkg: "n256", impl: "dec36", implType: "Numeric", source: "internal/dec36/numeric.go", bytes: 32, whole: 36, frac: 36, narrower: []string{"n192", "n128"}},
+	{pkg: "n192", impl: "dec36", implType: "Numeric24", source: "internal/dec36/numeric24.go", bytes: 24, whole: 18, frac: 36, narrower: []string{"n128"}},
+	{pkg: "n128", impl: "dec36", implType: "Numeric24", source: "internal/dec36/numeric24.go", bytes: 16, whole: 18, frac: 18, narrowed: true},
 }
 
 func decimalByName(pkg string) decimal {
@@ -190,16 +233,36 @@ func (d decimal) isNumeric(t string) bool { return t == d.implType }
 func (d decimal) forward(b *strings.Builder, x fn) {
 	b.WriteString(comment(d.publicText(x.doc)))
 
+	// What the narrowed type's storage does itself is called there, and
+	// takes and returns that storage.
+	ownName := ""
+	if d.narrowed {
+		ownName = own[x.name]
+	}
+	wrap := d.wrap
+	if ownName != "" {
+		wrap = func(e string) string { return "Numeric{" + e + "}" }
+	}
+
 	params, args := make([]string, 0, len(x.params)), make([]string, 0, len(x.params))
 	for _, p := range x.params {
 		params = append(params, p.name+" "+d.publicType(p.typ))
 		switch {
-		case d.isNumeric(p.typ):
+		case d.isNumeric(p.typ) && ownName != "":
 			args = append(args, p.name+".v")
+		case d.isNumeric(p.typ):
+			args = append(args, d.wide(p.name))
 		case p.typ == "..."+d.implType:
+			if d.narrowed && ownName == "" {
+				panic(x.name + ": the narrowed type has no way to pass a slice on")
+			}
 			args = append(args, "cores("+p.name+")...")
 		case strings.HasPrefix(p.typ, "..."):
 			args = append(args, p.name+"...")
+		case d.narrowed && p.name == "places" && strings.HasSuffix(x.name, "Fixed"):
+			// The text has as many places as the type holds and no more,
+			// which for the wider type doing the work would be 36.
+			args = append(args, fmt.Sprintf("min(%s, %d)", p.name, d.frac))
 		default:
 			args = append(args, p.name)
 		}
@@ -220,32 +283,48 @@ func (d decimal) forward(b *strings.Builder, x fn) {
 	}
 
 	call := d.impl + "." + x.name + "(" + strings.Join(args, ", ") + ")"
+	if ownName != "" {
+		call = d.impl + "." + ownName + "(" + strings.Join(args, ", ") + ")"
+	}
 	name := d.publicName(x.name)
+	pointer := false
 	if x.recv != "" {
 		star, recv := "", x.recv
 		if strings.HasPrefix(recv, "*") {
 			star, recv = "*", recv[1:]
+			pointer = true
 		}
-		call = recv + ".v." + x.name + "(" + strings.Join(args, ", ") + ")"
+		switch {
+		case ownName != "" || pointer && !d.narrowed:
+			call = recv + ".v." + x.name + "(" + strings.Join(args, ", ") + ")"
+		case pointer:
+			call = "w." + x.name + "(" + strings.Join(args, ", ") + ")"
+		default:
+			call = d.wide(recv) + "." + x.name + "(" + strings.Join(args, ", ") + ")"
+		}
 		fmt.Fprintf(b, "func (%s %sNumeric) %s%s {\n", recv, star, name, sig)
 	} else {
 		fmt.Fprintf(b, "func %s%s {\n", name, sig)
 	}
 
 	switch {
+	case pointer && d.narrowed:
+		// Read into the wider value, and keep it only if that succeeded.
+		recv := x.recv[1:]
+		fmt.Fprintf(b, "\tw := %s.v.Wide()\n\terr := %s\n\tif err == nil {\n\t\t%s.v = %s.Narrow16(w)\n\t}\n\treturn err\n", recv, call, recv, d.impl)
 	case len(x.results) == 0:
 		fmt.Fprintf(b, "\t%s\n", call)
 	case !wrapped:
 		fmt.Fprintf(b, "\treturn %s\n", call)
 	case len(x.results) == 1:
-		fmt.Fprintf(b, "\treturn Numeric{%s}\n", call)
+		fmt.Fprintf(b, "\treturn %s\n", wrap(call))
 	default:
 		tmp, back := make([]string, 0, len(x.results)), make([]string, 0, len(x.results))
 		for i, r := range x.results {
 			t := fmt.Sprintf("r%d", i)
 			tmp = append(tmp, t)
 			if d.isNumeric(r.typ) {
-				t = "Numeric{" + t + "}"
+				t = wrap(t)
 			}
 			back = append(back, t)
 		}
@@ -301,8 +380,8 @@ func cores(vals []Numeric) []%s.%s {
 	return unsafe.Slice((*%s.%s)(unsafe.Pointer(unsafe.SliceData(vals))), len(vals)) //nolint:gosec // same layout, see above
 }
 
-`, d.whole, d.frac, d.bytes, d.frac, digits(d.whole), d.impl, d.implType,
-		d.impl, d.implType, d.impl, d.implType, d.impl, d.implType, d.impl, d.implType)
+`, d.whole, d.frac, d.bytes, d.frac, digits(d.whole), d.impl, d.core(),
+		d.impl, d.core(), d.impl, d.core(), d.impl, d.core(), d.impl, d.core())
 
 	// The rounding modes and the errors, under their public names.
 	b.WriteString(`// RoundMode selects how Round and Quantize treat the digits they discard.
@@ -332,6 +411,15 @@ const (
 		if x.recv == "" && (strings.HasSuffix(x.name, "Band") || strings.HasSuffix(x.name, "BandFunc")) {
 			continue
 		}
+		switch {
+		case x.name == "FormatAs" || d.narrowed && byHand[x.name]:
+			continue
+		case x.name == "Format":
+			// The type prints under its own name, not the internal one.
+			b.WriteString(comment(strings.ReplaceAll(d.publicText(x.doc), "Numeric(text)", d.pkg+".Numeric(text)")))
+			fmt.Fprintf(&b, "func (n Numeric) Format(f fmt.State, verb rune) {\n\t%s.FormatAs(f, verb, %q)\n}\n\n", d.wide("n"), d.pkg+".Numeric")
+			continue
+		}
 		d.forward(&b, x)
 	}
 
@@ -339,17 +427,37 @@ const (
 	for _, n := range d.narrower {
 		nd := decimalByName(n)
 		up := strings.ToUpper(n[:1]) + n[1:]
+		// The narrower value as this package's internal type, and back.
+		in, out := "x.Core()", "n.v"
+		if nd.narrowed {
+			in += ".Numeric24()"
+		}
+		if nd.implType != d.implType {
+			in += ".Numeric()"
+			out += "." + nd.implType + "()"
+		}
+		if nd.narrowed {
+			out = d.impl + ".Narrow16(" + out + ")"
+		}
+		loses := fmt.Sprintf("If the whole part of n\n// needs more than %d digits the result is an overflow; otherwise the\n// conversion is exact.", nd.whole)
+		switch {
+		case nd.frac < d.frac && nd.whole < d.whole:
+			loses = fmt.Sprintf("If the whole part of n\n// needs more than %d digits the result is an overflow. Decimal places\n// beyond the %d the narrower type holds are cut off, and the result is\n// marked inexact if any of them was not zero.", nd.whole, nd.frac)
+		case nd.frac < d.frac:
+			loses = fmt.Sprintf("Decimal places beyond\n// the %d the narrower type holds are cut off, and the result is marked\n// inexact if any of them was not zero.", nd.frac)
+		}
+		overflow := " An overflow becomes NaN: its magnitude is\n// unknown, and may well be within the wider range."
+		if nd.whole == d.whole {
+			overflow = " An overflow stays an overflow."
+		}
 		fmt.Fprintf(&b, `// From%s returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks. An overflow becomes NaN: its magnitude is
-// unknown, and may well be within the wider range.
-func From%s(x %s.Numeric) Numeric { return Numeric{x.Core().Numeric()} }
+// exact and keeps its inexact marks.%s
+func From%s(x %s.Numeric) Numeric { return Numeric{%s} }
 
-// %s returns n as the narrower type of package %s. If the whole part of n
-// needs more than %d digits the result is an overflow; otherwise the
-// conversion is exact.
-func (n Numeric) %s() %s.Numeric { return %s.FromCore(n.v.%s()) }
+// %s returns n as the narrower type of package %s. %s
+func (n Numeric) %s() %s.Numeric { return %s.FromCore(%s) }
 
-`, up, up, n, up, n, nd.whole, up, n, n, nd.implType)
+`, up, overflow, up, n, in, up, n, loses, up, n, n, out)
 	}
 	return []byte(b.String())
 }
@@ -503,19 +611,19 @@ func %sBandFunc[T any](dst, items []T, band func(%s) %s, price func(*T) *%s, mer
 			continue // the conversion is written once, with the default names
 		}
 		fmt.Fprintf(b, `// From%s returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks; an overflow becomes NaN. The reverse is
-// the method %s of a Numeric.
+// exact and keeps its inexact marks. The reverse is the method %s of a
+// Numeric. See %s.From%s.
 func From%s(x %s) Numeric { return %s.From%s(x) }
 
-`, up, up, up, up, d.pkg, up)
+`, up, up, d.pkg, up, up, up, d.pkg, up)
 	}
 }
 
 // docSource writes a public decimal package's doc.go.
 func docSource(d decimal) []byte {
-	other := "n192"
+	other := "n256"
 	if d.pkg == other {
-		other = "n256"
+		other = "n192"
 	}
 	return fmt.Appendf(nil, `// Code generated by internal/gen; DO NOT EDIT.
 

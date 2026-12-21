@@ -9,6 +9,7 @@ import (
 
 	"github.com/nehemming/numeric/internal/base"
 	"github.com/nehemming/numeric/internal/dec36"
+	"github.com/nehemming/numeric/n128"
 )
 
 // Numeric is a signed decimal fixed-point number with 18 digits before the
@@ -696,7 +697,7 @@ func (n *Numeric) UnmarshalBinary(data []byte) error {
 // Format implements fmt.Formatter.
 //
 //	%v %s   the text String returns
-//	%#v     Numeric(text)
+//	%#v     n192.Numeric(text)
 //	%q      the text in double quotes
 //	%d      the whole part, truncated toward zero
 //	%f %F   exact decimal with the given precision (default 6), rounded half
@@ -713,5 +714,14 @@ func (n *Numeric) UnmarshalBinary(data []byte) error {
 // %s a precision, which cuts the text short as it does a string. Any other verb prints the usual
 // %!verb(Numeric=text) notice.
 func (n Numeric) Format(f fmt.State, verb rune) {
-	n.v.Format(f, verb)
+	n.v.FormatAs(f, verb, "n192.Numeric")
 }
+
+// FromN128 returns x as a Numeric. The conversion of a finite value is always
+// exact and keeps its inexact marks. An overflow stays an overflow.
+func FromN128(x n128.Numeric) Numeric { return Numeric{x.Core().Numeric24()} }
+
+// N128 returns n as the narrower type of package n128. Decimal places beyond
+// the 18 the narrower type holds are cut off, and the result is marked
+// inexact if any of them was not zero.
+func (n Numeric) N128() n128.Numeric { return n128.FromCore(dec36.Narrow16(n.v)) }

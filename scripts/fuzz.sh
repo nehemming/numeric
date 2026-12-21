@@ -24,6 +24,8 @@ fuzz() { # directory target
 for target in FuzzParse FuzzArithmetic FuzzRound FuzzBinary FuzzPow FuzzMarks FuzzJSON; do
 	fuzz internal/dec36 "$target"
 done
+fuzz n128 FuzzParse
+fuzz n128 FuzzBinary
 fuzz checks FuzzAgainstShopspring
 fuzz encoding/nproto FuzzBinaryMessage
 fuzz encoding/nproto FuzzDecimal

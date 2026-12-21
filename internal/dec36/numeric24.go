@@ -763,3 +763,11 @@ func (n Numeric24) Format(f fmt.State, verb rune) {
 	n.unpack(&x)
 	format(f, verb, x[:], "Numeric24")
 }
+
+// FormatAs is Format for a type that goes by another name, which is the name
+// %#v and the notice for an unknown verb print.
+func (n Numeric24) FormatAs(f fmt.State, verb rune, name string) {
+	var x f24
+	n.unpack(&x)
+	format(f, verb, x[:], name)
+}

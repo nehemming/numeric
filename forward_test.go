@@ -144,7 +144,7 @@ func checkForwarding[P, C comparable](t *testing.T, parse func(string) (P, error
 	// beyond the ones the public package adds itself.
 	for pm := range pubType.Methods() {
 		name := pm.Name
-		if _, ok := coreType.MethodByName(name); ok || name == "Core" {
+		if _, ok := coreType.MethodByName(name); ok || name == "Core" || name == "N128" {
 			continue
 		}
 		found := false
@@ -158,8 +158,8 @@ func checkForwarding[P, C comparable](t *testing.T, parse func(string) (P, error
 }
 
 func TestPublicTypesForwardEveryMethod(t *testing.T) {
-	checkForwarding(t, n256.FromString, dec36.FromString, n256.Numeric.Core, map[string]string{"Numeric24": "N192"})
-	checkForwarding(t, n192.FromString, dec36.Numeric24FromString, n192.Numeric.Core, map[string]string{"Numeric": ""})
+	checkForwarding(t, n256.FromString, dec36.FromString, n256.Numeric.Core, map[string]string{"Numeric24": "N192", "FormatAs": ""})
+	checkForwarding(t, n192.FromString, dec36.Numeric24FromString, n192.Numeric.Core, map[string]string{"Numeric": "", "FormatAs": ""})
 }
 
 // TestForwardedOutput covers the methods that write somewhere, and the ones
@@ -168,16 +168,15 @@ func TestForwardedOutput(t *testing.T) {
 	for _, s := range forwardTexts {
 		p, c := n256.MustFromString(s), dec36.MustFromString(s)
 		p24, c24 := n192.MustFromString(s), dec36.Numeric24MustFromString(s)
-		for _, verb := range []string{"%v", "%s", "%d", "%.2f", "%10.3f", "%g", "%q", "%x"} {
-			if got, want := fmt.Sprintf(verb, p), fmt.Sprintf(verb, c); got != want {
+		// Each prints as the internal value does, but for its name, which is
+		// the public one wherever a name is printed.
+		for _, verb := range []string{"%v", "%s", "%d", "%.2f", "%10.3f", "%g", "%q", "%x", "%#v"} {
+			if got, want := fmt.Sprintf(verb, p), strings.Replace(fmt.Sprintf(verb, c), "Numeric", "n256.Numeric", 1); got != want {
 				t.Errorf("n256 %s of %s: %q, internal %q", verb, s, got, want)
 			}
-			if got, want := fmt.Sprintf(verb, p24), fmt.Sprintf(verb, c24); got != want {
+			if got, want := fmt.Sprintf(verb, p24), strings.Replace(fmt.Sprintf(verb, c24), "Numeric24", "n192.Numeric", 1); got != want {
 				t.Errorf("n192 %s of %s: %q, internal %q", verb, s, got, want)
 			}
-		}
-		if got, want := strings.ReplaceAll(fmt.Sprintf("%#v|%T", p, p), "n256.", ""), strings.ReplaceAll(fmt.Sprintf("%#v|%T", c, c), "dec36.", ""); got != want {
-			t.Errorf("n256 %%#v and %%T of %s: %q, internal %q", s, got, want)
 		}
 
 		var back n256.Numeric

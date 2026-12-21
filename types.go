@@ -4,6 +4,7 @@ package numeric
 
 import (
 	"github.com/nehemming/numeric/internal/base"
+	"github.com/nehemming/numeric/n128"
 	"github.com/nehemming/numeric/n192"
 	"github.com/nehemming/numeric/n256"
 )
@@ -20,6 +21,10 @@ type N256 = n256.Numeric
 // N192 is n192.Numeric: a signed decimal with 18 digits before the decimal
 // point and 36 after it, held in 24 bytes.
 type N192 = n192.Numeric
+
+// N128 is n128.Numeric: a signed decimal with 18 digits before the decimal
+// point and 18 after it, held in 16 bytes.
+type N128 = n128.Numeric
 
 // RoundMode selects how Round and Quantize treat the digits they discard.
 // All modes are exact: they never go through a float. A value that is not
@@ -230,9 +235,14 @@ func BandFunc[T any](dst, items []T, band func(Numeric) Numeric, price func(*T) 
 }
 
 // FromN192 returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks; an overflow becomes NaN. The reverse is
-// the method N192 of a Numeric.
+// exact and keeps its inexact marks. The reverse is the method N192 of a
+// Numeric. See n256.FromN192.
 func FromN192(x N192) Numeric { return n256.FromN192(x) }
+
+// FromN128 returns x as a Numeric. The conversion of a finite value is always
+// exact and keeps its inexact marks. The reverse is the method N128 of a
+// Numeric. See n256.FromN128.
+func FromN128(x N128) Numeric { return n256.FromN128(x) }
 
 // N256Zero returns the number zero, which is also the zero value of N256.
 func N256Zero() N256 { return N256{} }
@@ -476,4 +486,126 @@ func N192Band[T any](dst, items []T, step N192, mode RoundMode, price func(*T) *
 // fixed step. See n192.BandFunc, which it calls.
 func N192BandFunc[T any](dst, items []T, band func(N192) N192, price func(*T) *N192, merge func(band, item *T)) []T {
 	return n192.BandFunc(dst, items, band, price, merge)
+}
+
+// N128Zero returns the number zero, which is also the zero value of N128.
+func N128Zero() N128 { return N128{} }
+
+// N128FromString parses s, which may be any text String writes. See the package
+// documentation for the accepted syntax. Invalid input gives NaN and an error
+// wrapping ErrParseFormatNumeric.
+//
+// The digits after '<' are not read as a value, with one exception: the
+// text the narrower type writes for an overflow, read as the wider type. It
+// holds the largest value of the narrower type, and a value beyond that may
+// well be inside the wider range. The wider type reads it as NaN, as the
+// conversion of such a value is, and not as an overflow of its own.
+//
+// A nil error does not mean an ordinary number. Empty or blank input and
+// "NaN" give NaN; the '~' and '<' marks are accepted; digits beyond the range
+// or the decimal places of the type give an overflow or an inexact value.
+// Check IsExact, or use Parse, which makes all of those errors, for text
+// from outside the program.
+func N128FromString(s string) (N128, error) {
+	return n128.FromString(s)
+}
+
+// N128FromBytes is FromString for a byte slice. It does not retain b.
+func N128FromBytes(b []byte) (N128, error) {
+	return n128.FromBytes(b)
+}
+
+// N128Parse reads a plain number, and is the function to use on text that is not
+// trusted. It accepts the same syntax as FromString but only a value the type
+// holds exactly, so a nil error means an ordinary, exact number.
+//
+// Everything FromString would report through a mark is an error here, wrapping
+// ErrNotExact: empty text and "NaN", text marked with '~' or '<', a value out
+// of range, and one with more decimal places than the type has. As for
+// FromString, the result is NaN whenever there is an error.
+func N128Parse(s string) (N128, error) {
+	return n128.Parse(s)
+}
+
+// N128ParseBytes is the strict parser for a byte slice. It does not retain b.
+func N128ParseBytes(b []byte) (N128, error) {
+	return n128.ParseBytes(b)
+}
+
+// N128MustFromString is FromString for text known to be valid, such as a constant
+// in source code. It panics if s cannot be parsed.
+func N128MustFromString(s string) N128 {
+	return n128.MustFromString(s)
+}
+
+// N128FromInt returns i as a N128. If i is outside the range of the type the
+// result is an overflow.
+func N128FromInt(i int64) N128 {
+	return n128.FromInt(i)
+}
+
+// N128FromFloat64 returns the shortest decimal that round-trips to f, which is
+// the number a person would write for that float: FromFloat64(0.1) is 0.1.
+// A NaN float gives NaN, and the infinities and any float beyond the range
+// give an overflow. A float with digits past the last decimal place is
+// truncated there and marked so.
+//
+// A float64 carries at most 17 significant digits, so prefer FromString or
+// FromInt whenever the exact decimal value is known.
+func N128FromFloat64(f float64) N128 {
+	return n128.FromFloat64(f)
+}
+
+// N128One returns 1, or -1 if isNeg is true.
+func N128One(isNeg bool) N128 {
+	return n128.One(isNeg)
+}
+
+// N128NaN returns a N128 that is not a number.
+func N128NaN() N128 {
+	return n128.NaN()
+}
+
+// N128Sum returns the sum of vals, or zero if there are none.
+//
+// The total is accumulated exactly before it is brought back into range, so
+// the result does not depend on the order of vals: Sum(max, 1, -1) is max,
+// where max.Add(1).Sub(1) is NaN, the overflow in the middle having lost
+// track of the value.
+func N128Sum(vals ...N128) N128 {
+	return n128.Sum(vals...)
+}
+
+// N128Avg returns the arithmetic mean of vals, truncated toward zero at the last
+// decimal place and marked inexact if digits were dropped. With no values it
+// returns NaN.
+//
+// The total is accumulated exactly, so the mean of values near the top of the
+// range is correct even though their sum is out of range.
+func N128Avg(vals ...N128) N128 {
+	return n128.Avg(vals...)
+}
+
+// N128ValidateIntRange returns an error wrapping ErrIntegerOutOfRange if i cannot
+// be held by a N128.
+func N128ValidateIntRange(i int64) error {
+	return n128.ValidateIntRange(i)
+}
+
+// N128ValidateFloatRange returns an error wrapping ErrFloatOutOfRange if f is NaN,
+// infinite, or too large to be held by a N128.
+func N128ValidateFloatRange(f float64) error {
+	return n128.ValidateFloatRange(f)
+}
+
+// N128Band gathers items into bands of a fixed width and merges the items that
+// share a band. See n128.Band, which it calls.
+func N128Band[T any](dst, items []T, step N128, mode RoundMode, price func(*T) *N128, merge func(band, item *T)) []T {
+	return n128.Band(dst, items, step, mode, price, merge)
+}
+
+// N128BandFunc is N128Band with the bands chosen by a function in place of a
+// fixed step. See n128.BandFunc, which it calls.
+func N128BandFunc[T any](dst, items []T, band func(N128) N128, price func(*T) *N128, merge func(band, item *T)) []T {
+	return n128.BandFunc(dst, items, band, price, merge)
 }

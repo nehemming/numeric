@@ -66,6 +66,9 @@ jobs:
           for target in FuzzParse FuzzArithmetic FuzzRound FuzzBinary FuzzPow FuzzJSON; do
             go test -run '^$' -fuzz "^${target}\$" -fuzztime 20s ./internal/dec36
           done
+          for target in FuzzParse FuzzBinary; do
+            go test -run '^$' -fuzz "^${target}\$" -fuzztime 20s ./n128
+          done
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
