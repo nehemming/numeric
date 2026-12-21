@@ -13,9 +13,11 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"go/format"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -113,6 +115,10 @@ var targets = []target{
 		word("n256", "n192"),
 		word("sqln256", "sqln192"),
 	}},
+	{src: "encoding/nsql/sqln256/sql_test.go", dst: "encoding/nsql/sqln192/sql_test.go", pkg: "sqln192_test", rules: []rule{
+		word("n256", "n192"),
+		word("sqln256", "sqln192"),
+	}},
 	{src: "n128/example_test.go", dst: "n192/example_test.go", pkg: "n192_test", rules: []rule{
 		text("numeric/n128", "numeric/n192"), text("n128.", "n192."), text("// Output: 16\n", "// Output: 24\n"),
 	}},
@@ -141,6 +147,10 @@ var targets = []target{
 		word("n256", "n128"),
 		word("sqln256", "sqln128"),
 	}},
+	{src: "encoding/nsql/sqln256/sql_test.go", dst: "encoding/nsql/sqln128/sql_test.go", pkg: "sqln128_test", rules: []rule{
+		word("n256", "n128"),
+		word("sqln256", "sqln128"),
+	}},
 }
 
 // allTargets lists every generated file: the fixed ones above, the top
@@ -148,6 +158,7 @@ var targets = []target{
 func allTargets() []target {
 	all := append([]target{}, targets...)
 	all = append(all, target{src: "internal/gen/public.go", dst: "types.go", build: rootSource})
+	all = append(all, target{src: "internal/gen/public.go", dst: "types_forward_test.go", build: rootForwardTest})
 	for _, d := range decimals {
 		all = append(all,
 			target{src: d.source, dst: d.pkg + "/numeric.go", build: func() []byte { return decimalSource(d) }},
@@ -200,34 +211,44 @@ func generate(t target) ([]byte, error) {
 func main() {
 	check := flag.Bool("check", false, "report stale files instead of writing them")
 	flag.Parse()
+	if err := run(allTargets(), *check, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "gen:", err)
+		os.Exit(1)
+	}
+}
 
+// errStale is what run returns when check finds a file out of date.
+var errStale = errors.New("generated files are out of date: run go generate")
+
+// run writes every target that is out of date, naming each on out. With check
+// set it writes nothing, names the files that are out of date, and returns
+// errStale if there are any.
+func run(targets []target, check bool, out io.Writer) error {
 	stale := false
-	for _, t := range allTargets() {
+	for _, t := range targets {
 		want, err := generate(t)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "gen:", err)
-			os.Exit(1)
+			return err
 		}
 		have, _ := os.ReadFile(t.dst)
 		if bytes.Equal(have, want) {
 			continue
 		}
-		if *check {
-			fmt.Fprintf(os.Stderr, "gen: %s is out of date; run go generate ./...\n", t.dst)
+		if check {
+			_, _ = fmt.Fprintf(out, "%s is out of date\n", t.dst)
 			stale = true
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(t.dst), 0o750); err != nil {
-			fmt.Fprintln(os.Stderr, "gen:", err)
-			os.Exit(1)
+			return err
 		}
 		if err := os.WriteFile(t.dst, want, 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "gen:", err)
-			os.Exit(1)
+			return err
 		}
-		fmt.Println("wrote", t.dst)
+		_, _ = fmt.Fprintln(out, "wrote", t.dst)
 	}
 	if stale {
-		os.Exit(1)
+		return errStale
 	}
+	return nil
 }

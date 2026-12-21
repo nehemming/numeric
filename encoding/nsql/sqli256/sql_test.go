@@ -33,6 +33,14 @@ func TestScanAndValue(t *testing.T) {
 			t.Errorf("Scan(%v) = %s, %v; want %s", src, v, err, want)
 		}
 	}
+	if err := v.Scan(uint64(9)); err != nil || v.String() != "9" {
+		t.Errorf("Scan(uint64 9) = %s, %v", v, err)
+	}
+	// A negative number is in range of a signed type only.
+	_, fits := i256.FromInt64(-1)
+	if err := v.Scan(int64(-1)); fits != (err == nil) || (!fits && !errors.Is(err, i256.ErrIntegerOutOfRange)) {
+		t.Errorf("Scan(-1) = %v, and it fits: %v", err, fits)
+	}
 	if err := v.Scan("123"); err != nil {
 		t.Fatal(err)
 	}
