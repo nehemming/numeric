@@ -41,13 +41,17 @@ for target in linux/386 linux/arm linux/mips linux/s390x linux/ppc64 linux/riscv
 done
 
 for arch in "$@"; do
+	GOOS=linux GOARCH=$arch go test -c -o "$out/dec36.$arch" ./internal/dec36
 	GOOS=linux GOARCH=$arch go test -c -o "$out/numeric.$arch" .
 	GOOS=linux GOARCH=$arch go test -c -o "$out/nsql.$arch" ./encoding/nsql
 	(cd encoding/nproto && GOOS=linux GOARCH=$arch go test -c -o "$out/nproto.$arch" .)
 	tar -cf - --files-from /dev/null | docker import --platform "linux/$arch" - "numeric-empty-$arch" >/dev/null
-	for pkg in numeric nsql nproto; do
-		dir=.
-		[ $pkg = numeric ] || dir=encoding/$pkg
+	for pkg in dec36 numeric nsql nproto; do
+		case $pkg in
+		dec36) dir=internal/dec36 ;;
+		numeric) dir=. ;;
+		*) dir=encoding/$pkg ;;
+		esac
 		printf '%-16s %-8s ' "linux/$arch" "$pkg"
 		if result=$(docker run --rm --platform "linux/$arch" -v "$PWD:/src:ro" -v "$out:/bin:ro" -w "/src/$dir" \
 			"numeric-empty-$arch" "/bin/$pkg.$arch" $mode -test.count=1 -test.timeout=3h 2>&1); then

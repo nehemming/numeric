@@ -64,7 +64,7 @@ jobs:
       - name: Fuzz briefly
         run: |
           for target in FuzzParse FuzzArithmetic FuzzRound FuzzBinary FuzzPow FuzzJSON; do
-            go test -run '^$' -fuzz "^${target}\$" -fuzztime 20s .
+            go test -run '^$' -fuzz "^${target}\$" -fuzztime 20s ./internal/dec36
           done
 
       - name: Upload coverage to Codecov
@@ -111,7 +111,7 @@ jobs:
 
       - name: Confirm which storage is built
         run: |
-          files=" $(go list -tags "$TAGS" -f '{{join .GoFiles " "}}' .) "
+          files=" $(go list -tags "$TAGS" -f '{{join .GoFiles " "}}' ./internal/dec36) "
           echo "$(go env GOOS)/$(go env GOARCH) builds:$files"
           case "$files" in
             *" store_${{ matrix.absent }}.go "*) echo "store_${{ matrix.absent }}.go must not be built here"; exit 1 ;;
@@ -182,7 +182,7 @@ jobs:
 
       - name: Confirm the general storage is built
         run: |
-          files=" $(go list -f '{{join .GoFiles " "}}' .) "
+          files=" $(go list -f '{{join .GoFiles " "}}' ./internal/dec36) "
           echo "linux/$GOARCH builds:$files"
           case "$files" in
             *" store_words.go "*) echo "store_words.go must not be built here"; exit 1 ;;

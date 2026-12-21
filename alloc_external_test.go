@@ -46,31 +46,31 @@ func extRun(t *testing.T, cases []extCase) {
 	}
 }
 
-func TestZeroAllocationsFromOutsideNumeric24(t *testing.T) {
+func TestZeroAllocationsFromOutsideN192(t *testing.T) {
 	var (
-		a    = numeric.Numeric24MustFromString("123456789.123456789")
-		b    = numeric.Numeric24MustFromString("-0.000000000987654321")
-		step = numeric.Numeric24MustFromString("0.25")
-		n    numeric.Numeric24
+		a    = numeric.N192MustFromString("123456789.123456789")
+		b    = numeric.N192MustFromString("-0.000000000987654321")
+		step = numeric.N192MustFromString("0.25")
+		n    numeric.N192
 		bin  = make([]byte, 0, 32)
 	)
 	bin, _ = a.AppendBinary(bin)
-	vals := []numeric.Numeric24{a, b, step}
+	vals := []numeric.N192{a, b, step}
 
 	extRun(t, []extCase{
-		{"Numeric24FromString", 0, func() { n, errSink = numeric.Numeric24FromString(extText) }},
-		{"Numeric24FromBytes", 0, func() { n, errSink = numeric.Numeric24FromBytes(extBytes) }},
-		{"Numeric24MustFromString", 0, func() { n = numeric.Numeric24MustFromString(extText) }},
-		{"Numeric24FromInt", 0, func() { n = numeric.Numeric24FromInt(extInt) }},
-		{"Numeric24FromFloat64", 0, func() { n = numeric.Numeric24FromFloat64(extFloat) }},
-		{"One", 0, func() { n = numeric.Numeric24One(true) }},
-		{"NaN", 0, func() { n = numeric.Numeric24NaN() }},
-		{"Parse", 0, func() { n, errSink = numeric.Numeric24Parse(extText) }},
-		{"ParseBytes", 0, func() { n, errSink = numeric.Numeric24ParseBytes(extBytes) }},
-		{"Sum", 0, func() { n = numeric.Numeric24Sum(vals...) }},
-		{"Avg", 0, func() { n = numeric.Numeric24Avg(vals...) }},
-		{"Numeric24ValidateIntRange", 0, func() { errSink = numeric.Numeric24ValidateIntRange(extInt) }},
-		{"Numeric24ValidateFloatRange", 0, func() { errSink = numeric.Numeric24ValidateFloatRange(extFloat) }},
+		{"N192FromString", 0, func() { n, errSink = numeric.N192FromString(extText) }},
+		{"N192FromBytes", 0, func() { n, errSink = numeric.N192FromBytes(extBytes) }},
+		{"N192MustFromString", 0, func() { n = numeric.N192MustFromString(extText) }},
+		{"N192FromInt", 0, func() { n = numeric.N192FromInt(extInt) }},
+		{"N192FromFloat64", 0, func() { n = numeric.N192FromFloat64(extFloat) }},
+		{"One", 0, func() { n = numeric.N192One(true) }},
+		{"NaN", 0, func() { n = numeric.N192NaN() }},
+		{"Parse", 0, func() { n, errSink = numeric.N192Parse(extText) }},
+		{"ParseBytes", 0, func() { n, errSink = numeric.N192ParseBytes(extBytes) }},
+		{"Sum", 0, func() { n = numeric.N192Sum(vals...) }},
+		{"Avg", 0, func() { n = numeric.N192Avg(vals...) }},
+		{"N192ValidateIntRange", 0, func() { errSink = numeric.N192ValidateIntRange(extInt) }},
+		{"N192ValidateFloatRange", 0, func() { errSink = numeric.N192ValidateFloatRange(extFloat) }},
 		{"Add", 0, func() { n = a.Add(b) }},
 		{"Sub", 0, func() { n = a.Sub(b) }},
 		{"Mul", 0, func() { n = a.Mul(b) }},
@@ -101,7 +101,7 @@ func TestZeroAllocationsFromOutsideNumeric24(t *testing.T) {
 		{"Int", 0, func() { extI64 = a.Int() }},
 		{"Int64", 0, func() { extI64, extBool = a.Int64() }},
 		{"Float64", 0, func() { extF = a.Float64() }},
-		{"Numeric", 0, func() { extBool = a.Numeric().IsZero() }},
+		{"Numeric", 0, func() { extBool = numeric.FromN192(a).IsZero() }},
 		{"AppendText", 0, func() { extBuf, errSink = a.AppendText(extBuf[:0]) }},
 		{"AppendFixed", 0, func() { extBuf = a.AppendFixed(extBuf[:0], 2) }},
 		{"AppendBinary", 0, func() { extBuf, errSink = a.AppendBinary(extBuf[:0]) }},
@@ -175,7 +175,7 @@ func TestZeroAllocationsFromOutside(t *testing.T) {
 		{"Int", 0, func() { extI64 = a.Int() }},
 		{"Int64", 0, func() { extI64, extBool = a.Int64() }},
 		{"Float64", 0, func() { extF = a.Float64() }},
-		{"Numeric24", 0, func() { extBool = a.Numeric24().IsZero() }},
+		{"N192", 0, func() { extBool = a.N192().IsZero() }},
 		{"AppendText", 0, func() { extBuf, errSink = a.AppendText(extBuf[:0]) }},
 		{"AppendFixed", 0, func() { extBuf = a.AppendFixed(extBuf[:0], 2) }},
 		{"AppendBinary", 0, func() { extBuf, errSink = a.AppendBinary(extBuf[:0]) }},
@@ -197,26 +197,26 @@ func TestZeroAllocationsFromOutside(t *testing.T) {
 // whatever order the items are in.
 func TestBandDoesNotAllocate(t *testing.T) {
 	type level struct{ Price, Qty numeric.Numeric }
-	type level24 struct{ Price, Qty numeric.Numeric24 }
+	type level24 struct{ Price, Qty numeric.N192 }
 	var (
 		sorted, shuffled     [512]level
 		sorted24, shuffled24 [512]level24
 		out                  = make([]level, 0, 512)
 		out24                = make([]level24, 0, 512)
 		tick                 = numeric.MustFromString("0.25")
-		tick24               = tick.Numeric24()
+		tick24               = tick.N192()
 	)
 	for i := range sorted {
 		p := numeric.FromInt(int64(10_000 + i)).Div(numeric.FromInt(100))
 		j := (i * 197) % len(sorted) // 197 and 512 share no factor: a fixed shuffle
 		sorted[i] = level{p, numeric.FromInt(int64(i + 1))}
 		shuffled[j] = sorted[i]
-		sorted24[i] = level24{p.Numeric24(), sorted[i].Qty.Numeric24()}
+		sorted24[i] = level24{p.N192(), sorted[i].Qty.N192()}
 		shuffled24[j] = sorted24[i]
 	}
 	price := func(l *level) *numeric.Numeric { return &l.Price }
 	add := func(band, l *level) { band.Qty = band.Qty.Add(l.Qty) }
-	price24 := func(l *level24) *numeric.Numeric24 { return &l.Price }
+	price24 := func(l *level24) *numeric.N192 { return &l.Price }
 	add24 := func(band, l *level24) { band.Qty = band.Qty.Add(l.Qty) }
 	floor := func(p numeric.Numeric) numeric.Numeric { return p.Floor() }
 
@@ -224,8 +224,8 @@ func TestBandDoesNotAllocate(t *testing.T) {
 		{"Band sorted", 0, func() { out = numeric.Band(out[:0], sorted[:], tick, numeric.RoundFloor, price, add) }},
 		{"Band shuffled", 0, func() { out = numeric.Band(out[:0], shuffled[:], tick, numeric.RoundCeiling, price, add) }},
 		{"BandFunc", 0, func() { out = numeric.BandFunc(out[:0], shuffled[:], floor, price, add) }},
-		{"Band Numeric24 sorted", 0, func() { out24 = numeric.Band(out24[:0], sorted24[:], tick24, numeric.RoundFloor, price24, add24) }},
-		{"Band Numeric24 shuffled", 0, func() { out24 = numeric.Band(out24[:0], shuffled24[:], tick24, numeric.RoundFloor, price24, add24) }},
+		{"Band Numeric24 sorted", 0, func() { out24 = numeric.N192Band(out24[:0], sorted24[:], tick24, numeric.RoundFloor, price24, add24) }},
+		{"Band Numeric24 shuffled", 0, func() { out24 = numeric.N192Band(out24[:0], shuffled24[:], tick24, numeric.RoundFloor, price24, add24) }},
 	})
 	if len(out) == 0 || len(out24) != 21 {
 		t.Errorf("%d and %d bands", len(out), len(out24))

@@ -10,7 +10,7 @@ import (
 // The lengths of the two binary forms.
 const (
 	size   = 32 // numeric.Numeric
-	size24 = 24 // numeric.Numeric24
+	size24 = 24 // numeric.N192
 )
 
 // New returns a message holding n. Every value has a message, NaN, overflows
@@ -37,10 +37,10 @@ func (x *Numeric) Set(n numeric.Numeric) {
 // written as NaN, overflowed or inexact is read as it was written, with a nil
 // error.
 //
-// A value of 24 bytes is read as a numeric.Numeric24 and widened, so that a
+// A value of 24 bytes is read as a numeric.N192 and widened, so that a
 // field can change from Numeric24 to Numeric while older writers are still
 // in use. Widening is exact, except that an overflow of the narrower type
-// becomes NaN, as numeric.Numeric24.Numeric documents.
+// becomes NaN, as numeric.N192.Numeric documents.
 func (x *Numeric) AsNumeric() (numeric.Numeric, error) {
 	b := x.GetValue()
 	switch len(b) {
@@ -49,7 +49,7 @@ func (x *Numeric) AsNumeric() (numeric.Numeric, error) {
 	case size24:
 		n, err := decode24(b)
 
-		return n.Numeric(), err
+		return numeric.FromN192(n), err
 	default:
 		return decode(b)
 	}
@@ -57,7 +57,7 @@ func (x *Numeric) AsNumeric() (numeric.Numeric, error) {
 
 // New24 returns a message holding n. Every value has a message, NaN,
 // overflows and inexact values included.
-func New24(n numeric.Numeric24) *Numeric24 {
+func New24(n numeric.N192) *Numeric24 {
 	x := &Numeric24{}
 	x.Set(n)
 
@@ -67,7 +67,7 @@ func New24(n numeric.Numeric24) *Numeric24 {
 // Set makes x hold n, reusing the bytes x already has. It is for a message
 // that is filled, sent and filled again: once x has held a value, Set does
 // not allocate.
-func (x *Numeric24) Set(n numeric.Numeric24) {
+func (x *Numeric24) Set(n numeric.N192) {
 	x.Value, _ = n.AppendBinary(x.Value[:0]) // AppendBinary never fails
 }
 
@@ -82,15 +82,15 @@ func (x *Numeric24) Set(n numeric.Numeric24) {
 // A value of 32 bytes is read as a numeric.Numeric and narrowed. If its whole
 // part needs more than 18 digits the result is an overflow, with a nil error,
 // as numeric.Numeric.Numeric24 documents.
-func (x *Numeric24) AsNumeric24() (numeric.Numeric24, error) {
+func (x *Numeric24) AsNumeric24() (numeric.N192, error) {
 	b := x.GetValue()
 	switch len(b) {
 	case 0:
-		return numeric.Numeric24{}, nil
+		return numeric.N192{}, nil
 	case size:
 		n, err := decode(b)
 
-		return n.Numeric24(), err
+		return n.N192(), err
 	default:
 		return decode24(b)
 	}
@@ -137,7 +137,7 @@ func FromDecimal(d *decimal.Decimal) (numeric.Numeric, error) {
 //
 // A Decimal has no way to say NaN, overflow or inexact, so for such a value
 // the result is nil and the error wraps numeric.ErrNotExact.
-func NewDecimal24(n numeric.Numeric24) (*decimal.Decimal, error) {
+func NewDecimal24(n numeric.N192) (*decimal.Decimal, error) {
 	if !n.IsExact() {
 		return nil, fmt.Errorf("%w: %s", numeric.ErrNotExact, n)
 	}
@@ -145,17 +145,17 @@ func NewDecimal24(n numeric.Numeric24) (*decimal.Decimal, error) {
 	return &decimal.Decimal{Value: n.String()}, nil
 }
 
-// FromDecimal24 returns the value of d as a numeric.Numeric24. A nil message,
+// FromDecimal24 returns the value of d as a numeric.N192. A nil message,
 // and one with an empty value, is zero. In every other respect it is
 // FromDecimal for the narrower type: a whole part of more than 18 digits is
 // out of range.
-func FromDecimal24(d *decimal.Decimal) (numeric.Numeric24, error) {
+func FromDecimal24(d *decimal.Decimal) (numeric.N192, error) {
 	s := d.GetValue()
 	if s == "" {
-		return numeric.Numeric24{}, nil
+		return numeric.N192{}, nil
 	}
 
-	return numeric.Numeric24Parse(s)
+	return numeric.N192Parse(s)
 }
 
 // decode reads the 32-byte form, giving NaN with the error if b is not one.
@@ -169,10 +169,10 @@ func decode(b []byte) (numeric.Numeric, error) {
 }
 
 // decode24 reads the 24-byte form, giving NaN with the error if b is not one.
-func decode24(b []byte) (numeric.Numeric24, error) {
-	var n numeric.Numeric24
+func decode24(b []byte) (numeric.N192, error) {
+	var n numeric.N192
 	if err := n.UnmarshalBinary(b); err != nil {
-		return numeric.Numeric24NaN(), err
+		return numeric.N192NaN(), err
 	}
 
 	return n, nil

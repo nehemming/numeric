@@ -21,7 +21,7 @@ func FuzzBinaryMessage(f *testing.F) {
 		n, _ := numeric.FromString(text)
 		wire, _ := proto.Marshal(nproto.New(n))
 		f.Add(wire)
-		wire, _ = proto.Marshal(nproto.New24(n.Numeric24()))
+		wire, _ = proto.Marshal(nproto.New24(n.N192()))
 		f.Add(wire)
 	}
 	f.Add([]byte{})
@@ -67,11 +67,11 @@ func checkBinary(t *testing.T, value []byte) {
 	// The two readers agree wherever the narrow type can hold the value.
 	switch len(value) {
 	case 24:
-		if n.String() != n24.Numeric().String() {
+		if n.String() != numeric.FromN192(n24).String() {
 			t.Fatalf("%x: 24 bytes read as %s by Numeric and %s by Numeric24", value, n, n24)
 		}
 	case 32:
-		if n24.String() != n.Numeric24().String() {
+		if n24.String() != n.N192().String() {
 			t.Fatalf("%x: 32 bytes read as %s by Numeric and %s by Numeric24", value, n, n24)
 		}
 	default:
@@ -144,7 +144,7 @@ func FuzzDecimal(f *testing.F) {
 			t.Fatalf("%q read as %s, written as %q, read back as %s, %v", s, n, d.GetValue(), back, err)
 		}
 		// The narrow type accepts it exactly when it fits, with the same value.
-		if fits := n.Numeric24().IsExact(); fits != (err24 == nil) || (fits && n24.Numeric().String() != n.String()) {
+		if fits := n.N192().IsExact(); fits != (err24 == nil) || (fits && numeric.FromN192(n24).String() != n.String()) {
 			t.Fatalf("%q: Numeric reads %s, Numeric24 reads %s, %v", s, n, n24, err24)
 		}
 	})

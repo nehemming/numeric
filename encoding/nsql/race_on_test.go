@@ -1,6 +1,6 @@
 //go:build race
 
-package nsql
+package nsql_test
 
 // raceEnabled reports whether the race detector is on, under which
 // allocation counts mean nothing.

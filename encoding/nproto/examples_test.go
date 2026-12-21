@@ -70,7 +70,7 @@ func ExampleNumeric_Set() {
 // Numeric24 is the 24-byte type. A field can later be widened to Numeric:
 // the wider reader accepts what the narrower writer sent.
 func ExampleNew24() {
-	wire, _ := proto.Marshal(nproto.New24(numeric.Numeric24FromInt(42)))
+	wire, _ := proto.Marshal(nproto.New24(numeric.N192FromInt(42)))
 
 	var wide nproto.Numeric
 	_ = proto.Unmarshal(wire, &wide)

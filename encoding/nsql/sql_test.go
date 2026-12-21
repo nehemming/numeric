@@ -1,4 +1,4 @@
-package nsql
+package nsql_test
 
 import (
 	"bytes"
@@ -166,13 +166,13 @@ func TestNullableEncodingsKeepValid(t *testing.T) {
 			t.Errorf("%s through binary: Value %v, want %v", name, got, want)
 		}
 	}
-	n, w := numeric.Numeric24MustFromString("1.5"), numeric.MustFromString("1.5")
+	n, w := numeric.N192MustFromString("1.5"), numeric.MustFromString("1.5")
 	for _, valid := range []bool{true, false} {
 		// Each destination starts in the opposite state, holding another number.
-		round("NullNumeric24Val", NullNumeric24Val{n, valid}, &NullNumeric24Val{numeric.Numeric24FromInt(9), !valid}, &NullNumeric24Val{numeric.Numeric24FromInt(9), !valid})
-		round("NullNumeric24Str", NullNumeric24Str{n, valid}, &NullNumeric24Str{numeric.Numeric24FromInt(9), !valid}, &NullNumeric24Str{numeric.Numeric24FromInt(9), !valid})
-		round("NullNumericVal", NullNumericVal{w, valid}, &NullNumericVal{numeric.FromInt(9), !valid}, &NullNumericVal{numeric.FromInt(9), !valid})
-		round("NullNumericStr", NullNumericStr{w, valid}, &NullNumericStr{numeric.FromInt(9), !valid}, &NullNumericStr{numeric.FromInt(9), !valid})
+		round("NullNumeric24Val", NullNumeric24Val{Numeric: n, Valid: valid}, &NullNumeric24Val{Numeric: numeric.N192FromInt(9), Valid: !valid}, &NullNumeric24Val{Numeric: numeric.N192FromInt(9), Valid: !valid})
+		round("NullNumeric24Str", NullNumeric24Str{Numeric: n, Valid: valid}, &NullNumeric24Str{Numeric: numeric.N192FromInt(9), Valid: !valid}, &NullNumeric24Str{Numeric: numeric.N192FromInt(9), Valid: !valid})
+		round("NullNumericVal", NullNumericVal{Numeric: w, Valid: valid}, &NullNumericVal{Numeric: numeric.FromInt(9), Valid: !valid}, &NullNumericVal{Numeric: numeric.FromInt(9), Valid: !valid})
+		round("NullNumericStr", NullNumericStr{Numeric: w, Valid: valid}, &NullNumericStr{Numeric: numeric.FromInt(9), Valid: !valid}, &NullNumericStr{Numeric: numeric.FromInt(9), Valid: !valid})
 	}
 
 	// The case that used to lose the amount: text into a zero value.
@@ -195,7 +195,7 @@ func TestNullableEncodingsKeepValid(t *testing.T) {
 	// value, so B checks the form of an invalid value that is not zero.
 	type row struct{ A, B NullNumeric24Val }
 	var buf bytes.Buffer
-	in := row{A: NullNumeric24Val{n, true}, B: NullNumeric24Val{n, false}}
+	in := row{A: NullNumeric24Val{Numeric: n, Valid: true}, B: NullNumeric24Val{Numeric: n, Valid: false}}
 	if err := gob.NewEncoder(&buf).Encode(in); err != nil {
 		t.Fatal(err)
 	}
@@ -301,10 +301,10 @@ func TestScanDoesNotRetainBytes(t *testing.T) {
 }
 
 func TestScanErrorsLeaveReceiverUnchanged(t *testing.T) {
-	a := Numeric24Val{numeric.Numeric24FromInt(7)}
-	b := Numeric24Str{numeric.Numeric24FromInt(7)}
-	c := NullNumeric24Val{numeric.Numeric24FromInt(7), true}
-	d := NullNumeric24Str{numeric.Numeric24FromInt(7), true}
+	a := Numeric24Val{Numeric: numeric.N192FromInt(7)}
+	b := Numeric24Str{Numeric: numeric.N192FromInt(7)}
+	c := NullNumeric24Val{Numeric: numeric.N192FromInt(7), Valid: true}
+	d := NullNumeric24Str{Numeric: numeric.N192FromInt(7), Valid: true}
 	for _, s := range []interface{ Scan(any) error }{&a, &b, &c, &d} {
 		for _, in := range []any{"bad", []byte("1e"), int64(1e18), float64(1e19), 3 + 4i} {
 			if err := s.Scan(in); err == nil {
@@ -327,10 +327,10 @@ func TestNullableDecodeErrorsLeaveReceiverUnchanged(t *testing.T) {
 	}
 	fresh := func() []decoder {
 		return []decoder{
-			&NullNumericVal{numeric.FromInt(7), true},
-			&NullNumericStr{numeric.FromInt(7), true},
-			&NullNumeric24Val{numeric.Numeric24FromInt(7), true},
-			&NullNumeric24Str{numeric.Numeric24FromInt(7), true},
+			&NullNumericVal{Numeric: numeric.FromInt(7), Valid: true},
+			&NullNumericStr{Numeric: numeric.FromInt(7), Valid: true},
+			&NullNumeric24Val{Numeric: numeric.N192FromInt(7), Valid: true},
+			&NullNumeric24Str{Numeric: numeric.N192FromInt(7), Valid: true},
 		}
 	}
 	for i, d := range fresh() {
@@ -357,10 +357,10 @@ func TestNullableDecodeErrorsLeaveReceiverUnchanged(t *testing.T) {
 func TestValueRefusesUnstorableNumbers(t *testing.T) {
 	for _, in := range []string{"NaN", "<1", "-<1", "~1.5", "~0"} {
 		for _, v := range []driver.Valuer{
-			NumericVal{numeric.MustFromString(in)},
-			NullNumericVal{numeric.MustFromString(in), true},
-			Numeric24Val{numeric.Numeric24MustFromString(in)},
-			NullNumeric24Val{numeric.Numeric24MustFromString(in), true},
+			NumericVal{Numeric: numeric.MustFromString(in)},
+			NullNumericVal{Numeric: numeric.MustFromString(in), Valid: true},
+			Numeric24Val{Numeric: numeric.N192MustFromString(in)},
+			NullNumeric24Val{Numeric: numeric.N192MustFromString(in), Valid: true},
 		} {
 			if got, err := v.Value(); !errors.Is(err, ErrIsUnderOverNaN) || got != nil {
 				t.Errorf("%T(%s).Value() = %v, %v; want ErrIsUnderOverNaN", v, in, got, err)
@@ -381,10 +381,10 @@ func TestNullOverValidValueResets(t *testing.T) {
 	}
 	fresh := func() []nullable {
 		return []nullable{
-			&NullNumericVal{numeric.FromInt(5), true},
-			&NullNumericStr{numeric.FromInt(5), true},
-			&NullNumeric24Val{numeric.Numeric24FromInt(5), true},
-			&NullNumeric24Str{numeric.Numeric24FromInt(5), true},
+			&NullNumericVal{Numeric: numeric.FromInt(5), Valid: true},
+			&NullNumericStr{Numeric: numeric.FromInt(5), Valid: true},
+			&NullNumeric24Val{Numeric: numeric.N192FromInt(5), Valid: true},
+			&NullNumeric24Str{Numeric: numeric.N192FromInt(5), Valid: true},
 		}
 	}
 	valid := func(n nullable) (bool, string) {
@@ -394,9 +394,9 @@ func TestNullOverValidValueResets(t *testing.T) {
 		case *NullNumericStr:
 			return v.Valid, v.Numeric.String()
 		case *NullNumeric24Val:
-			return v.Valid, v.Numeric24.String()
+			return v.Valid, v.Numeric.String()
 		case *NullNumeric24Str:
-			return v.Valid, v.Numeric24.String()
+			return v.Valid, v.Numeric.String()
 		}
 		return true, "?"
 	}
@@ -419,9 +419,9 @@ func TestNullOverValidValueResets(t *testing.T) {
 // Numeric: the value went beyond the narrow range and may well be inside the
 // wide one, so it is NaN there and not an overflow of the wide range.
 func TestOverflowTextAcrossWidths(t *testing.T) {
-	a := numeric.Numeric24FromInt(600_000_000_000_000_000)
-	for _, narrow := range []numeric.Numeric24{a.Add(a), a.Add(a).Neg(), numeric.Numeric24MustFromString("~<1")} {
-		col, err := Numeric24Str{narrow}.Value()
+	a := numeric.N192FromInt(600_000_000_000_000_000)
+	for _, narrow := range []numeric.N192{a.Add(a), a.Add(a).Neg(), numeric.N192MustFromString("~<1")} {
+		col, err := Numeric24Str{Numeric: narrow}.Value()
 		if err != nil {
 			t.Fatalf("Numeric24Str(%s).Value(): %v", narrow, err)
 		}
@@ -434,8 +434,8 @@ func TestOverflowTextAcrossWidths(t *testing.T) {
 			t.Errorf("NullNumericStr.Scan(%v) = %s, %v, %v; want NaN", col, null.Numeric, null.Valid, err)
 		}
 		var back Numeric24Str
-		if err := back.Scan(col); err != nil || back.Numeric24 != narrow {
-			t.Errorf("Numeric24Str.Scan(%v) = %s, %v; want %s", col, back.Numeric24, err, narrow)
+		if err := back.Scan(col); err != nil || back.Numeric != narrow {
+			t.Errorf("Numeric24Str.Scan(%v) = %s, %v; want %s", col, back.Numeric, err, narrow)
 		}
 	}
 }

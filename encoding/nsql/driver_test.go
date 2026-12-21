@@ -1,4 +1,4 @@
-package nsql
+package nsql_test
 
 import (
 	"database/sql"
@@ -171,9 +171,9 @@ func TestDatabaseRoundTripExact(t *testing.T) {
 				t.Errorf("%s(%s) came back as %v, error %v", name, in, got, err)
 			}
 		}
-		got1, err := roundTrip(db, "k", NumericVal{n})
+		got1, err := roundTrip(db, "k", NumericVal{Numeric: n})
 		check("NumericVal", got1, err)
-		got2, err := roundTrip(db, "k", NumericStr{n})
+		got2, err := roundTrip(db, "k", NumericStr{Numeric: n})
 		check("NumericStr", got2, err)
 		got3, err := roundTrip(db, "k", NullNumericVal{Numeric: n, Valid: true})
 		check("NullNumericVal", got3, err)
@@ -187,20 +187,20 @@ func TestDatabaseRoundTripExact(t *testing.T) {
 		}
 	}
 	for _, in := range common {
-		n := numeric.Numeric24MustFromString(in)
+		n := numeric.N192MustFromString(in)
 		check := func(name string, got fmt.Stringer, err error) {
 			t.Helper()
 			if err != nil || got.String() != n.String() {
 				t.Errorf("%s(%s) came back as %v, error %v", name, in, got, err)
 			}
 		}
-		got1, err := roundTrip(db, "k", Numeric24Val{n})
+		got1, err := roundTrip(db, "k", Numeric24Val{Numeric: n})
 		check("Numeric24Val", got1, err)
-		got2, err := roundTrip(db, "k", Numeric24Str{n})
+		got2, err := roundTrip(db, "k", Numeric24Str{Numeric: n})
 		check("Numeric24Str", got2, err)
-		got3, err := roundTrip(db, "k", NullNumeric24Val{Numeric24: n, Valid: true})
+		got3, err := roundTrip(db, "k", NullNumeric24Val{Numeric: n, Valid: true})
 		check("NullNumeric24Val", got3, err)
-		got4, err := roundTrip(db, "k", NullNumeric24Str{Numeric24: n, Valid: true})
+		got4, err := roundTrip(db, "k", NullNumeric24Str{Numeric: n, Valid: true})
 		check("NullNumeric24Str", got4, err)
 		if !got3.Valid || !got4.Valid {
 			t.Errorf("a nullable Numeric24 adapter (%s) came back invalid", in)
@@ -224,7 +224,7 @@ func TestDatabaseMarkedValues(t *testing.T) {
 		if n.IsExact() {
 			t.Fatalf("%s: %v is an exact number; the test is wrong", name, n)
 		}
-		if _, err := db.Exec("put marked", NumericVal{n}); !errors.Is(err, ErrIsUnderOverNaN) {
+		if _, err := db.Exec("put marked", NumericVal{Numeric: n}); !errors.Is(err, ErrIsUnderOverNaN) {
 			t.Errorf("Exec(NumericVal %s): error %v, want ErrIsUnderOverNaN", name, err)
 		}
 		if _, err := db.Exec("put marked", NullNumericVal{Numeric: n, Valid: true}); !errors.Is(err, ErrIsUnderOverNaN) {
@@ -234,7 +234,7 @@ func TestDatabaseMarkedValues(t *testing.T) {
 			t.Errorf("%s: a refused value was stored (error %v)", name, err)
 		}
 
-		got, err := roundTrip(db, "k", NumericStr{n})
+		got, err := roundTrip(db, "k", NumericStr{Numeric: n})
 		if err != nil || got.String() != n.String() {
 			t.Errorf("NumericStr(%s) came back as %v, error %v", name, got, err)
 		}
@@ -245,7 +245,7 @@ func TestDatabaseMarkedValues(t *testing.T) {
 
 		// The same text arriving in a numeric column is refused on the way
 		// in, and the receiver keeps what it held.
-		keep := NumericVal{numeric.FromInt(7)}
+		keep := NumericVal{Numeric: numeric.FromInt(7)}
 		if _, err := db.Exec("put k", n.String()); err != nil {
 			t.Fatal(err)
 		}
@@ -255,29 +255,29 @@ func TestDatabaseMarkedValues(t *testing.T) {
 	}
 
 	// The compact type follows the same rules through all four adapters.
-	big24 := numeric.Numeric24MustFromString("1e10")
-	for name, n := range map[string]numeric.Numeric24{
-		"NaN":      numeric.Numeric24NaN(),
-		"inexact":  numeric.Numeric24FromInt(1).Div(numeric.Numeric24FromInt(3)),
+	big24 := numeric.N192MustFromString("1e10")
+	for name, n := range map[string]numeric.N192{
+		"NaN":      numeric.N192NaN(),
+		"inexact":  numeric.N192FromInt(1).Div(numeric.N192FromInt(3)),
 		"overflow": big24.Mul(big24),
 	} {
 		if n.IsExact() {
 			t.Fatalf("%s: %v is an exact number; the test is wrong", name, n)
 		}
-		if _, err := db.Exec("put k", Numeric24Val{n}); !errors.Is(err, ErrIsUnderOverNaN) {
+		if _, err := db.Exec("put k", Numeric24Val{Numeric: n}); !errors.Is(err, ErrIsUnderOverNaN) {
 			t.Errorf("Exec(Numeric24Val %s): error %v, want ErrIsUnderOverNaN", name, err)
 		}
-		if _, err := db.Exec("put k", NullNumeric24Val{Numeric24: n, Valid: true}); !errors.Is(err, ErrIsUnderOverNaN) {
+		if _, err := db.Exec("put k", NullNumeric24Val{Numeric: n, Valid: true}); !errors.Is(err, ErrIsUnderOverNaN) {
 			t.Errorf("Exec(NullNumeric24Val %s): error %v, want ErrIsUnderOverNaN", name, err)
 		}
-		if got, err := roundTrip(db, "k", Numeric24Str{n}); err != nil || got.String() != n.String() {
+		if got, err := roundTrip(db, "k", Numeric24Str{Numeric: n}); err != nil || got.String() != n.String() {
 			t.Errorf("Numeric24Str(%s) came back as %v, error %v", name, got, err)
 		}
-		got, err := roundTrip(db, "k", NullNumeric24Str{Numeric24: n, Valid: true})
+		got, err := roundTrip(db, "k", NullNumeric24Str{Numeric: n, Valid: true})
 		if err != nil || got.String() != n.String() || !got.Valid {
 			t.Errorf("NullNumeric24Str(%s) came back as %v, error %v", name, got, err)
 		}
-		keep := NullNumeric24Val{Numeric24: numeric.Numeric24FromInt(7), Valid: true}
+		keep := NullNumeric24Val{Numeric: numeric.N192FromInt(7), Valid: true}
 		if err := db.QueryRow("get k").Scan(&keep); err == nil || keep.String() != "7" {
 			t.Errorf("Scan(%s) into NullNumeric24Val: error %v, receiver %v", name, err, keep)
 		}
@@ -315,7 +315,7 @@ func TestDatabaseNull(t *testing.T) {
 	}
 
 	// NULL in the column, read by the adapters that are not nullable.
-	keep := NumericVal{numeric.FromInt(7)}
+	keep := NumericVal{Numeric: numeric.FromInt(7)}
 	if _, err := db.Exec("put k", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +408,7 @@ func TestDatabaseConcurrentUse(t *testing.T) {
 			key := fmt.Sprintf("g%d", g)
 			for i := range 200 {
 				n := numeric.FromInt(int64(g*1000 + i)).Div(numeric.FromInt(8))
-				got, err := roundTrip(db, key, NumericVal{n})
+				got, err := roundTrip(db, key, NumericVal{Numeric: n})
 				if err != nil || got.String() != n.String() {
 					t.Errorf("goroutine %d: %v came back as %v, error %v", g, n, got, err)
 					return

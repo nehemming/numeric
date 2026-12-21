@@ -97,12 +97,12 @@ func TestReadmeSamples(t *testing.T) {
 	}
 
 	// The compact type.
-	px := numeric.Numeric24MustFromString("101.37")
-	is("Numeric24Sum", numeric.Numeric24Sum(px, px), "202.74")
-	wide := px.Numeric()
+	px := numeric.N192MustFromString("101.37")
+	is("N192Sum", numeric.N192Sum(px, px), "202.74")
+	wide := numeric.FromN192(px)
 	is("widening", wide, "101.37")
-	is("narrowing", wide.Numeric24(), "101.37")
-	if !numeric.MustFromString("1e20").Numeric24().HasOverflow() {
+	is("narrowing", wide.N192(), "101.37")
+	if !numeric.MustFromString("1e20").N192().HasOverflow() {
 		t.Error("README: narrowing a value that does not fit is not an overflow")
 	}
 

@@ -1,5 +1,5 @@
 //go:build !race
 
-package nsql
+package nsql_test
 
 const raceEnabled = false

@@ -49,7 +49,7 @@ type kind[T number[T]] struct {
 }
 
 var (
-	narrow = kind[numeric.Numeric24]{"Numeric24", 18, numeric.Numeric24FromString, numeric.Numeric24FromFloat64, numeric.Numeric24Sum, numeric.Numeric24Avg}
+	narrow = kind[numeric.N192]{"Numeric24", 18, numeric.N192FromString, numeric.N192FromFloat64, numeric.N192Sum, numeric.N192Avg}
 	wide   = kind[numeric.Numeric]{"Numeric", 36, numeric.FromString, numeric.FromFloat64, numeric.Sum, numeric.Avg}
 )
 
@@ -345,7 +345,7 @@ func TestFloatConversion(t *testing.T) {
 			continue
 		}
 		d := decimal.NewFromFloat(f)
-		if got, want := numeric.Numeric24FromFloat64(f).String(), narrow.want(d); got != want {
+		if got, want := numeric.N192FromFloat64(f).String(), narrow.want(d); got != want {
 			t.Fatalf("Numeric24 Numeric24FromFloat64(%v) = %s, shopspring says %s", f, got, want)
 		}
 		if got, want := numeric.FromFloat64(f).String(), wide.want(d); got != want {

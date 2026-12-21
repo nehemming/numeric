@@ -83,26 +83,26 @@ var kind32 = kind[numeric.Numeric]{
 	},
 }
 
-var kind24 = kind[numeric.Numeric24]{
+var kind24 = kind[numeric.N192]{
 	name: "Numeric24", limbs: 6, whole: 18,
-	parse: numeric.Numeric24FromString,
-	text:  numeric.Numeric24.String,
-	bin:   func(n numeric.Numeric24) []byte { return mustBin(n.MarshalBinary()) },
-	exact: numeric.Numeric24.IsExact,
-	wire:  func(n numeric.Numeric24) proto.Message { return nproto.New24(n) },
-	read:  func(b []byte) (numeric.Numeric24, error) { return (&nproto.Numeric24{Value: b}).AsNumeric24() },
-	unwire: func(b []byte) (numeric.Numeric24, error) {
+	parse: numeric.N192FromString,
+	text:  numeric.N192.String,
+	bin:   func(n numeric.N192) []byte { return mustBin(n.MarshalBinary()) },
+	exact: numeric.N192.IsExact,
+	wire:  func(n numeric.N192) proto.Message { return nproto.New24(n) },
+	read:  func(b []byte) (numeric.N192, error) { return (&nproto.Numeric24{Value: b}).AsNumeric24() },
+	unwire: func(b []byte) (numeric.N192, error) {
 		var m nproto.Numeric24
 		if err := proto.Unmarshal(b, &m); err != nil {
-			return numeric.Numeric24NaN(), err
+			return numeric.N192NaN(), err
 		}
 
 		return m.AsNumeric24()
 	},
 	decimal: nproto.NewDecimal24,
 	fromDec: nproto.FromDecimal24,
-	nilRead: func() (numeric.Numeric24, error) { return (*nproto.Numeric24)(nil).AsNumeric24() },
-	setTwice: func(a, b numeric.Numeric24) ([]byte, []byte, bool) {
+	nilRead: func() (numeric.N192, error) { return (*nproto.Numeric24)(nil).AsNumeric24() },
+	setTwice: func(a, b numeric.N192) ([]byte, []byte, bool) {
 		var m nproto.Numeric24
 		m.Set(a)
 		first := bytes.Clone(m.Value)
@@ -114,7 +114,7 @@ var kind24 = kind[numeric.Numeric24]{
 }
 
 // both runs a test for each type.
-func both(t *testing.T, f24 func(*testing.T, kind[numeric.Numeric24]), f32 func(*testing.T, kind[numeric.Numeric])) {
+func both(t *testing.T, f24 func(*testing.T, kind[numeric.N192]), f32 func(*testing.T, kind[numeric.Numeric])) {
 	t.Helper()
 	t.Run(kind24.name, func(t *testing.T) { f24(t, kind24) })
 	t.Run(kind32.name, func(t *testing.T) { f32(t, kind32) })
@@ -240,7 +240,7 @@ func documented(t *testing.T, limbs int, text string) []byte {
 // Every value goes into a message, over the wire and back unchanged, and the
 // bytes in the message are the ones numeric.proto documents.
 func TestBinaryRoundTrip(t *testing.T) {
-	both(t, testBinaryRoundTrip[numeric.Numeric24], testBinaryRoundTrip[numeric.Numeric])
+	both(t, testBinaryRoundTrip[numeric.N192], testBinaryRoundTrip[numeric.Numeric])
 }
 
 func testBinaryRoundTrip[T any](t *testing.T, k kind[T]) {
@@ -285,7 +285,7 @@ func TestWireFormatPinned(t *testing.T) {
 		{nproto.New(numeric.NaN()), "0a20" + "00000000 80000000 00000000 00000000" + "00000000 00000000 00000000 00000000"},
 		{nproto.New(mustFrom(t, "~0.25")), "0a20" + "00000000 00000000 00000000 80000000" + "0ee6b280 00000000 00000000 00000000"},
 		{nproto.New(mustFrom(t, "-<1")), "0a20" + "bb9ac9ff 3b9ac9ff bb9ac9ff 3b9ac9ff" + "3b9ac9ff 3b9ac9ff 3b9ac9ff 3b9ac9ff"},
-		{nproto.New24(numeric.Numeric24FromInt(1)), "0a18" + "00000000 00000001" + "00000000 00000000 00000000 00000000"},
+		{nproto.New24(numeric.N192FromInt(1)), "0a18" + "00000000 00000001" + "00000000 00000000 00000000 00000000"},
 		{nproto.New(numeric.Numeric{}), "0a20" + strings.Repeat("00", 32)},
 		{&nproto.Numeric{}, ""},
 		{&nproto.Numeric24{}, ""},
@@ -328,7 +328,7 @@ func mustFrom(t *testing.T, s string) numeric.Numeric {
 
 // A message that was never set, and one with nothing in it, is zero.
 func TestAbsentIsZero(t *testing.T) {
-	both(t, testAbsentIsZero[numeric.Numeric24], testAbsentIsZero[numeric.Numeric])
+	both(t, testAbsentIsZero[numeric.N192], testAbsentIsZero[numeric.Numeric])
 }
 
 func testAbsentIsZero[T any](t *testing.T, k kind[T]) {
@@ -351,7 +351,7 @@ func testAbsentIsZero[T any](t *testing.T, k kind[T]) {
 
 // Bytes that are not a value the library writes are refused, with NaN.
 func TestInvalidBinary(t *testing.T) {
-	both(t, testInvalidBinary[numeric.Numeric24], testInvalidBinary[numeric.Numeric])
+	both(t, testInvalidBinary[numeric.N192], testInvalidBinary[numeric.Numeric])
 }
 
 func testInvalidBinary[T any](t *testing.T, k kind[T]) {
@@ -434,13 +434,13 @@ func TestOtherWidth(t *testing.T) {
 // Set replaces the value in place and, once the message has held one, does
 // not allocate.
 func TestSet(t *testing.T) {
-	both(t, testSet[numeric.Numeric24], testSet[numeric.Numeric])
+	both(t, testSet[numeric.N192], testSet[numeric.Numeric])
 	if raceEnabled || testing.CoverMode() != "" {
 		return
 	}
 	var m nproto.Numeric
 	var m24 nproto.Numeric24
-	a, b := numeric.FromInt(7), numeric.Numeric24FromInt(7)
+	a, b := numeric.FromInt(7), numeric.N192FromInt(7)
 	m.Set(a)
 	m24.Set(b)
 	if n := testing.AllocsPerRun(100, func() { m.Set(a); m24.Set(b) }); n != 0 {
@@ -458,7 +458,7 @@ func testSet[T any](t *testing.T, k kind[T]) {
 
 // The forms of text google.type.Decimal allows, and what must be refused.
 func TestFromDecimal(t *testing.T) {
-	both(t, testFromDecimal[numeric.Numeric24], testFromDecimal[numeric.Numeric])
+	both(t, testFromDecimal[numeric.N192], testFromDecimal[numeric.Numeric])
 }
 
 func testFromDecimal[T any](t *testing.T, k kind[T]) {
@@ -511,7 +511,7 @@ func testFromDecimal[T any](t *testing.T, k kind[T]) {
 
 // NewDecimal writes plain text for a plain number and refuses anything else.
 func TestNewDecimal(t *testing.T) {
-	both(t, testNewDecimal[numeric.Numeric24], testNewDecimal[numeric.Numeric])
+	both(t, testNewDecimal[numeric.N192], testNewDecimal[numeric.Numeric])
 }
 
 func testNewDecimal[T any](t *testing.T, k kind[T]) {
@@ -535,7 +535,7 @@ func testNewDecimal[T any](t *testing.T, k kind[T]) {
 // Every exact value survives a Decimal, on the wire and as JSON, and the text
 // is the number it says it is.
 func TestDecimalRoundTrip(t *testing.T) {
-	both(t, testDecimalRoundTrip[numeric.Numeric24], testDecimalRoundTrip[numeric.Numeric])
+	both(t, testDecimalRoundTrip[numeric.N192], testDecimalRoundTrip[numeric.Numeric])
 }
 
 func testDecimalRoundTrip[T any](t *testing.T, k kind[T]) {

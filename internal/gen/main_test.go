@@ -11,7 +11,7 @@ import (
 // running go generate.
 func TestGeneratedFilesAreCurrent(t *testing.T) {
 	t.Chdir("../..")
-	for _, target := range targets {
+	for _, target := range allTargets() {
 		want, err := generate(target)
 		if err != nil {
 			t.Fatalf("%s: %v", target.src, err)

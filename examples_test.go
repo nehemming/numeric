@@ -147,7 +147,7 @@ func ExampleNumeric_Mod() {
 }
 
 func ExampleNumeric_Neg() {
-	fmt.Println(numeric.FromInt(42).Neg(), numeric.Zero.Neg())
+	fmt.Println(numeric.FromInt(42).Neg(), numeric.Zero().Neg())
 	// Output: -42 0
 }
 
@@ -245,17 +245,17 @@ func ExampleNumeric_Min() {
 }
 
 func ExampleNumeric_Sign() {
-	fmt.Println(numeric.FromInt(-1).Sign(), numeric.Zero.Sign(), numeric.MustFromString("3.14").Sign())
+	fmt.Println(numeric.FromInt(-1).Sign(), numeric.Zero().Sign(), numeric.MustFromString("3.14").Sign())
 	// Output: -1 0 1
 }
 
 func ExampleNumeric_IsZero() {
-	fmt.Println(numeric.Zero.IsZero(), numeric.MustFromString("0.000000000000000000000000000000000001").IsZero())
+	fmt.Println(numeric.Zero().IsZero(), numeric.MustFromString("0.000000000000000000000000000000000001").IsZero())
 	// Output: true false
 }
 
 func ExampleNumeric_IsNaN() {
-	fmt.Println(numeric.NaN().IsNaN(), numeric.Zero.IsNaN())
+	fmt.Println(numeric.NaN().IsNaN(), numeric.Zero().IsNaN())
 	// Output: true false
 }
 
@@ -370,32 +370,32 @@ func ExampleNumeric_UnmarshalJSON() {
 	// Output: 789.01
 }
 
-// Numeric24 has the same 36 decimal places and half the whole digits, in three
+// N192 has the same 36 decimal places and half the whole digits, in three
 // quarters of the space.
-func ExampleNumeric24() {
-	price := numeric.Numeric24MustFromString("101.37")
-	qty := numeric.Numeric24FromInt(250)
+func ExampleN192() {
+	price := numeric.N192MustFromString("101.37")
+	qty := numeric.N192FromInt(250)
 	fmt.Println(price.Mul(qty))
 
 	// A product that needs more than 18 whole digits does not fit, and says so.
-	n := numeric.Numeric24MustFromString("999999999999999999")
+	n := numeric.N192MustFromString("999999999999999999")
 	fmt.Println(n.Mul(n))
 	// The same product fits in a Numeric.
-	fmt.Println(n.Numeric().Mul(n.Numeric()))
+	fmt.Println(numeric.FromN192(n).Mul(numeric.FromN192(n)))
 	// Output:
 	// 25342.5
 	// <999999999999999999.999999999999999999999999999999999999
 	// 999999999999999998000000000000000001
 }
 
-func ExampleNumeric_Numeric24() {
+func ExampleNumeric_N192() {
 	n := numeric.MustFromString("1.5")
-	c := n.Numeric24()
-	fmt.Println(c, c.Numeric() == n)
+	c := n.N192()
+	fmt.Println(c, numeric.FromN192(c) == n)
 
 	// Narrowing a value that is out of range gives an overflow.
 	wide := numeric.MustFromString("1000000000000000000")
-	fmt.Println(wide.Numeric24().HasOverflow())
+	fmt.Println(wide.N192().HasOverflow())
 	// Output:
 	// 1.5 true
 	// true
@@ -452,7 +452,7 @@ func ExampleBandFunc() {
 	// The band of a size is the largest threshold it reaches.
 	thresholds := []numeric.Numeric{numeric.FromInt(1), numeric.FromInt(10), numeric.FromInt(100)}
 	sizeBand := func(size numeric.Numeric) numeric.Numeric {
-		band := numeric.Zero
+		band := numeric.Zero()
 		for _, t := range thresholds {
 			if size.IsGreaterEqual(t) {
 				band = t
@@ -507,7 +507,7 @@ func ExampleNumeric_IsExact() {
 	third := one.Div(three)
 	fmt.Println(half, half.IsExact())
 	fmt.Println(third, third.IsExact())
-	fmt.Println(one.Div(numeric.Zero).IsExact())
+	fmt.Println(one.Div(numeric.Zero()).IsExact())
 	// Output:
 	// 0.5 true
 	// ~0.333333333333333333333333333333333333 false

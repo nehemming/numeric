@@ -16,7 +16,7 @@ import (
 // under the race detector it also shows there is no unsynchronised access.
 func TestConcurrentUse(t *testing.T) {
 	shared := numeric.MustFromString("1234.5678")
-	shared24 := numeric.Numeric24MustFromString("1234.5678")
+	shared24 := numeric.N192MustFromString("1234.5678")
 	var wg sync.WaitGroup
 	for g := range 16 {
 		wg.Go(func() {
@@ -78,14 +78,14 @@ func TestAppendWritesOnlyItsResult(t *testing.T) {
 	var cases []appender
 	add := func(name string, do func(b []byte) []byte) { cases = append(cases, appender{name, do}) }
 	for _, text := range texts {
-		n, n24 := numeric.MustFromString(text), numeric.Numeric24MustFromString(text)
+		n, n24 := numeric.MustFromString(text), numeric.N192MustFromString(text)
 		add("Numeric("+text+").AppendText", func(b []byte) []byte { out, _ := n.AppendText(b); return out })
-		add("Numeric24("+text+").AppendText", func(b []byte) []byte { out, _ := n24.AppendText(b); return out })
+		add("N192("+text+").AppendText", func(b []byte) []byte { out, _ := n24.AppendText(b); return out })
 		add("Numeric("+text+").AppendBinary", func(b []byte) []byte { out, _ := n.AppendBinary(b); return out })
-		add("Numeric24("+text+").AppendBinary", func(b []byte) []byte { out, _ := n24.AppendBinary(b); return out })
+		add("N192("+text+").AppendBinary", func(b []byte) []byte { out, _ := n24.AppendBinary(b); return out })
 		for _, places := range []int{0, 1, 2, 8, 9, 10, 17, 18, 19, 27, 35, 36} {
 			add(fmt.Sprintf("Numeric(%s).AppendFixed(%d)", text, places), func(b []byte) []byte { return n.AppendFixed(b, places) })
-			add(fmt.Sprintf("Numeric24(%s).AppendFixed(%d)", text, places), func(b []byte) []byte { return n24.AppendFixed(b, places) })
+			add(fmt.Sprintf("N192(%s).AppendFixed(%d)", text, places), func(b []byte) []byte { return n24.AppendFixed(b, places) })
 		}
 	}
 	for _, wide := range []string{"123456789012345678901234567890123456.123456789012345678901234567890123456", "1e35", "<1"} {

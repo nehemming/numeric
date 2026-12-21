@@ -1,4 +1,4 @@
-package nsql
+package nsql_test
 
 import (
 	"bytes"
@@ -27,8 +27,8 @@ type nullJSONPointer[T any] interface {
 
 func TestNullableStreamingJSON(t *testing.T) {
 	wide := numeric.MustFromString
-	narrow := func(s string) numeric.Numeric24 {
-		v, err := numeric.Numeric24FromString(s)
+	narrow := func(s string) numeric.N192 {
+		v, err := numeric.N192FromString(s)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -39,37 +39,37 @@ func TestNullableStreamingJSON(t *testing.T) {
 	t.Run("NullNumericVal", func(t *testing.T) {
 		cases := make([]NullNumericVal, 0, len(texts)+2)
 		for _, s := range texts {
-			cases = append(cases, NullNumericVal{wide(s), true})
+			cases = append(cases, NullNumericVal{Numeric: wide(s), Valid: true})
 		}
 		big := wide("999999999999999999999999999999999999")
-		cases = append(cases, NullNumericVal{big.Mul(big), true}, NullNumericVal{numeric.NaN(), false})
+		cases = append(cases, NullNumericVal{Numeric: big.Mul(big), Valid: true}, NullNumericVal{Numeric: numeric.NaN(), Valid: false})
 		testNullableStreamingJSON(t, cases)
 	})
 	t.Run("NullNumericStr", func(t *testing.T) {
 		cases := make([]NullNumericStr, 0, len(texts)+2)
 		for _, s := range texts {
-			cases = append(cases, NullNumericStr{wide(s), true})
+			cases = append(cases, NullNumericStr{Numeric: wide(s), Valid: true})
 		}
 		big := wide("999999999999999999999999999999999999")
-		cases = append(cases, NullNumericStr{big.Mul(big).Neg(), true}, NullNumericStr{numeric.NaN(), false})
+		cases = append(cases, NullNumericStr{Numeric: big.Mul(big).Neg(), Valid: true}, NullNumericStr{Numeric: numeric.NaN(), Valid: false})
 		testNullableStreamingJSON(t, cases)
 	})
 	t.Run("NullNumeric24Val", func(t *testing.T) {
 		cases := make([]NullNumeric24Val, 0, len(texts)+2)
 		for _, s := range texts {
-			cases = append(cases, NullNumeric24Val{narrow(s), true})
+			cases = append(cases, NullNumeric24Val{Numeric: narrow(s), Valid: true})
 		}
 		big := narrow("999999999999999999")
-		cases = append(cases, NullNumeric24Val{big.Mul(big), true}, NullNumeric24Val{numeric.Numeric24NaN(), false})
+		cases = append(cases, NullNumeric24Val{Numeric: big.Mul(big), Valid: true}, NullNumeric24Val{Numeric: numeric.N192NaN(), Valid: false})
 		testNullableStreamingJSON(t, cases)
 	})
 	t.Run("NullNumeric24Str", func(t *testing.T) {
 		cases := make([]NullNumeric24Str, 0, len(texts)+2)
 		for _, s := range texts {
-			cases = append(cases, NullNumeric24Str{narrow(s), true})
+			cases = append(cases, NullNumeric24Str{Numeric: narrow(s), Valid: true})
 		}
 		big := narrow("999999999999999999")
-		cases = append(cases, NullNumeric24Str{big.Mul(big).Neg(), true}, NullNumeric24Str{numeric.Numeric24NaN(), false})
+		cases = append(cases, NullNumeric24Str{Numeric: big.Mul(big).Neg(), Valid: true}, NullNumeric24Str{Numeric: numeric.N192NaN(), Valid: false})
 		testNullableStreamingJSON(t, cases)
 	})
 }
@@ -145,10 +145,10 @@ func TestNotNullStreamingJSON(t *testing.T) {
 		C Numeric24Val
 		D Numeric24Str
 	}
-	n24, _ := numeric.Numeric24FromString("-0.5")
+	n24, _ := numeric.N192FromString("-0.5")
 	want := row{
-		NumericVal{numeric.MustFromString("101.25")}, NumericStr{numeric.NaN()},
-		Numeric24Val{n24}, Numeric24Str{numeric.Numeric24FromInt(3)},
+		NumericVal{Numeric: numeric.MustFromString("101.25")}, NumericStr{Numeric: numeric.NaN()},
+		Numeric24Val{Numeric: n24}, Numeric24Str{Numeric: numeric.N192FromInt(3)},
 	}
 	const text = `{"A":"101.25","B":"NaN","C":"-0.5","D":"3"}`
 	for name, pkg := range map[string]struct {
@@ -178,8 +178,8 @@ func TestNullableStreamingJSONAllocations(t *testing.T) {
 		B NullNumeric24Str
 		C NullNumericStr
 	}
-	n24, _ := numeric.Numeric24FromString("~-123456789012345678.123456789012345678901234567890123456")
-	rec := row{NullNumericVal{numeric.MustFromString("12345.6789"), true}, NullNumeric24Str{n24, true}, NullNumericStr{}}
+	n24, _ := numeric.N192FromString("~-123456789012345678.123456789012345678901234567890123456")
+	rec := row{NullNumericVal{Numeric: numeric.MustFromString("12345.6789"), Valid: true}, NullNumeric24Str{Numeric: n24, Valid: true}, NullNumericStr{}}
 
 	enc := jsontext.NewEncoder(io.Discard)
 	var err error
@@ -197,7 +197,7 @@ func TestNullableStreamingJSONAllocations(t *testing.T) {
 	if n := testing.AllocsPerRun(200, read); n != 0 || err != nil {
 		t.Errorf("reading a row: %v allocations, error %v", n, err)
 	}
-	if want := (row{rec.A, rec.B, NullNumericStr{numeric.NaN(), false}}); back != want {
+	if want := (row{rec.A, rec.B, NullNumericStr{Numeric: numeric.NaN(), Valid: false}}); back != want {
 		t.Errorf("the row read back as %+v, want %+v", back, want)
 	}
 }

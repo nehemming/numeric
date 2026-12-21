@@ -38,17 +38,16 @@
 // invalid.
 package nsql
 
-import "errors"
+import "github.com/nehemming/numeric/internal/base"
 
-var (
+// The errors of every adapter package. They are constants, matched with
+// errors.Is as any error is.
+const (
 	// ErrCannotCoerceScannedType is returned by Scan for a source type it
 	// does not understand.
-	ErrCannotCoerceScannedType = errors.New("cannot convert scanned value into type")
+	ErrCannotCoerceScannedType base.Error = "cannot convert scanned value into type"
 
 	// ErrIsUnderOverNaN is returned by Scan and Value when the number is NaN,
 	// has overflowed or is inexact, and the column cannot represent that.
-	ErrIsUnderOverNaN = errors.New("cannot convert value (NaN/Overflow/Underflow) to storage type")
+	ErrIsUnderOverNaN base.Error = "cannot convert value (NaN/Overflow/Underflow) to storage type"
 )
-
-// nullBinary is the binary form of an invalid nullable value.
-const nullBinary = 0

@@ -242,7 +242,7 @@ func compareCases() []compareCase {
 	nBandAdd := func(band, l *nLevel) { band.qty = band.qty.Add(l.qty) }
 	bandNumeric := func() numeric.Numeric {
 		nBands = numeric.Band(nBands[:0], nLevels, nTick, numeric.RoundFloor, nBandPrice, nBandAdd)
-		total := numeric.Zero
+		total := numeric.Zero()
 		for _, b := range nBands {
 			total = total.Add(b.price.Mul(b.qty))
 		}
@@ -299,7 +299,7 @@ func compareCases() []compareCase {
 				return total
 			}),
 			numeric: viaNumeric(func() numeric.Numeric {
-				total := numeric.Zero
+				total := numeric.Zero()
 				for range 1000 {
 					total = total.Add(na)
 				}
@@ -356,7 +356,7 @@ func compareCases() []compareCase {
 				return total
 			}),
 			numeric: viaNumeric(func() numeric.Numeric {
-				total := numeric.Zero
+				total := numeric.Zero()
 				for i, p := range bk.nPrice {
 					total = total.Add(p.Mul(bk.nQty[i]))
 				}
@@ -383,7 +383,7 @@ func compareCases() []compareCase {
 				return notional.Div(qty)
 			}),
 			numeric: viaNumeric(func() numeric.Numeric {
-				notional, qty := numeric.Zero, numeric.Zero
+				notional, qty := numeric.Zero(), numeric.Zero()
 				for i, p := range bk.nPrice {
 					notional = notional.Add(p.Mul(bk.nQty[i]))
 					qty = qty.Add(bk.nQty[i])

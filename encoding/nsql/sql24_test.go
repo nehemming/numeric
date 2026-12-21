@@ -1,4 +1,4 @@
-package nsql
+package nsql_test
 
 import (
 	"encoding/json"
@@ -48,7 +48,7 @@ func TestNumeric24Val_ScanAndValue(t *testing.T) {
 			continue
 		}
 		if tt.wantErr != nil {
-			nv.Numeric24 = numeric.Numeric24NaN()
+			nv.Numeric = numeric.N192NaN()
 		}
 
 		val, valErr := nv.Value()
@@ -96,7 +96,7 @@ func TestNumeric24Str_ScanAndValue(t *testing.T) {
 		}
 
 		if tt.wantErr != nil {
-			ns.Numeric24 = numeric.Numeric24NaN()
+			ns.Numeric = numeric.N192NaN()
 		}
 
 		val, valErr := ns.Value()
@@ -245,13 +245,13 @@ func TestNullNumeric24Val_Format(t *testing.T) {
 		},
 		{
 			name:   "valid value with %v",
-			n:      NullNumeric24Val{numeric.Numeric24FromInt(42), true},
+			n:      NullNumeric24Val{Numeric: numeric.N192FromInt(42), Valid: true},
 			format: "%v",
 			want:   "42",
 		},
 		{
 			name:   "valid value with %f",
-			n:      NullNumeric24Val{numeric.Numeric24FromFloat64(3.14159), true},
+			n:      NullNumeric24Val{Numeric: numeric.N192FromFloat64(3.14159), Valid: true},
 			format: "%.2f",
 			want:   "3.14",
 		},
@@ -280,19 +280,19 @@ func TestNullNumeric24Str_Format(t *testing.T) {
 		},
 		{
 			name:   "valid value with %v",
-			n:      NullNumeric24Str{numeric.Numeric24FromInt(99), true},
+			n:      NullNumeric24Str{Numeric: numeric.N192FromInt(99), Valid: true},
 			format: "%v",
 			want:   "99",
 		},
 		{
 			name:   "valid value with %e",
-			n:      NullNumeric24Str{numeric.Numeric24FromFloat64(1.23e4), true},
+			n:      NullNumeric24Str{Numeric: numeric.N192FromFloat64(1.23e4), Valid: true},
 			format: "%e",
 			want:   "1.230000e+04",
 		},
 		{
 			name:   "valid value with %e",
-			n:      NullNumeric24Str{numeric.Numeric24FromFloat64(1.23e4), true},
+			n:      NullNumeric24Str{Numeric: numeric.N192FromFloat64(1.23e4), Valid: true},
 			format: "%-.1e",
 			want:   "1.2e+04",
 		},
@@ -314,17 +314,17 @@ func TestNullNumeric24Val_JSONRoundTrip(t *testing.T) {
 	}{
 		{
 			name:     "valid int",
-			value:    NullNumeric24Val{Numeric24: numeric.Numeric24FromInt(42), Valid: true},
+			value:    NullNumeric24Val{Numeric: numeric.N192FromInt(42), Valid: true},
 			wantJSON: "\"42\"",
 		},
 		{
 			name:     "valid float",
-			value:    NullNumeric24Val{Numeric24: numeric.Numeric24FromFloat64(3.14), Valid: true},
+			value:    NullNumeric24Val{Numeric: numeric.N192FromFloat64(3.14), Valid: true},
 			wantJSON: "\"3.14\"",
 		},
 		{
 			name:     "null value",
-			value:    NullNumeric24Val{Numeric24: numeric.Numeric24NaN(), Valid: false},
+			value:    NullNumeric24Val{Numeric: numeric.N192NaN(), Valid: false},
 			wantJSON: "null",
 		},
 	}
@@ -366,17 +366,17 @@ func TestNullNumeric24Str_JSONRoundTrip(t *testing.T) {
 	}{
 		{
 			name:     "valid int",
-			value:    NullNumeric24Str{Numeric24: numeric.Numeric24FromInt(99), Valid: true},
+			value:    NullNumeric24Str{Numeric: numeric.N192FromInt(99), Valid: true},
 			wantJSON: "\"99\"",
 		},
 		{
 			name:     "valid float",
-			value:    NullNumeric24Str{Numeric24: numeric.Numeric24FromFloat64(2.718), Valid: true},
+			value:    NullNumeric24Str{Numeric: numeric.N192FromFloat64(2.718), Valid: true},
 			wantJSON: "\"2.718\"",
 		},
 		{
 			name:     "null value",
-			value:    NullNumeric24Str{Numeric24: numeric.Numeric24NaN(), Valid: false},
+			value:    NullNumeric24Str{Numeric: numeric.N192NaN(), Valid: false},
 			wantJSON: "null",
 		},
 	}

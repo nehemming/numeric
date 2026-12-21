@@ -4,10 +4,8 @@ statement at a time and see whether the tests notice.
 
     scripts/mutate.py [-full] [-j N] [-o DIR] [-recheck FILE] [PACKAGE-DIR] [FILE ...]
 
-Run it from the repository root. PACKAGE-DIR defaults to "." and FILE to
-every non-test source in it; for the database adapters:
-
-    scripts/mutate.py encoding/nsql
+Run it from the repository root. PACKAGE-DIR defaults to internal/dec36,
+where the arithmetic is, and FILE to every non-test source in it.
 
 Each mutant is applied through go's -overlay, so the working tree is never
 changed, but do not edit the sources while a run is in progress. Results go
@@ -133,7 +131,7 @@ def main():
     ap.add_argument('-j', type=int, default=max(1, (os.cpu_count() or 2) // 2), help='mutants to test at once')
     ap.add_argument('-o', default='mutants', help='directory for results and scratch files')
     ap.add_argument('-recheck', metavar='FILE', help='run again the survivors in this results file')
-    ap.add_argument('package', nargs='?', default='.')
+    ap.add_argument('package', nargs='?', default='internal/dec36')
     ap.add_argument('files', nargs='*')
     args = ap.parse_args()
 

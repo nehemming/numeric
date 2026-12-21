@@ -23,7 +23,7 @@ var benchInputs = []struct{ a, b string }{
 
 var (
 	sinkDecimal   decimal.Decimal
-	sinkNumeric24 numeric.Numeric24
+	sinkNumeric24 numeric.N192
 	sinkWide      numeric.Numeric
 	sinkString    string
 )
@@ -32,22 +32,22 @@ func BenchmarkArithmeticOps(b *testing.B) {
 	type ops struct {
 		name string
 		dec  func(a, b decimal.Decimal) decimal.Decimal
-		num  func(a, b numeric.Numeric24) numeric.Numeric24
+		num  func(a, b numeric.N192) numeric.N192
 		wide func(a, b numeric.Numeric) numeric.Numeric
 	}
 	all := []ops{
-		{"add", decimal.Decimal.Add, numeric.Numeric24.Add, numeric.Numeric.Add},
-		{"sub", decimal.Decimal.Sub, numeric.Numeric24.Sub, numeric.Numeric.Sub},
-		{"mul", decimal.Decimal.Mul, numeric.Numeric24.Mul, numeric.Numeric.Mul},
+		{"add", decimal.Decimal.Add, numeric.N192.Add, numeric.Numeric.Add},
+		{"sub", decimal.Decimal.Sub, numeric.N192.Sub, numeric.Numeric.Sub},
+		{"mul", decimal.Decimal.Mul, numeric.N192.Mul, numeric.Numeric.Mul},
 		// Shopspring's Div rounds to 16 places by default; numeric gives 36.
-		{"div", decimal.Decimal.Div, numeric.Numeric24.Div, numeric.Numeric.Div},
-		{"div36", func(a, b decimal.Decimal) decimal.Decimal { return a.DivRound(b, 36) }, numeric.Numeric24.Div, numeric.Numeric.Div},
+		{"div", decimal.Decimal.Div, numeric.N192.Div, numeric.Numeric.Div},
+		{"div36", func(a, b decimal.Decimal) decimal.Decimal { return a.DivRound(b, 36) }, numeric.N192.Div, numeric.Numeric.Div},
 	}
 	for _, op := range all {
 		for _, in := range benchInputs {
 			da, db := decimal.RequireFromString(in.a), decimal.RequireFromString(in.b)
-			na, nb := numeric.Numeric24MustFromString(in.a), numeric.Numeric24MustFromString(in.b)
-			wa, wb := na.Numeric(), nb.Numeric()
+			na, nb := numeric.N192MustFromString(in.a), numeric.N192MustFromString(in.b)
+			wa, wb := numeric.FromN192(na), numeric.FromN192(nb)
 			name := "/" + op.name + "/" + in.a + "_" + in.b
 			b.Run("Decimal"+name, func(b *testing.B) {
 				for b.Loop() {
@@ -79,7 +79,7 @@ func BenchmarkParse(b *testing.B) {
 		})
 		b.Run("Numeric24/"+in, func(b *testing.B) {
 			for b.Loop() {
-				sinkNumeric24, _ = numeric.Numeric24FromString(in)
+				sinkNumeric24, _ = numeric.N192FromString(in)
 			}
 		})
 		b.Run("Numeric/"+in, func(b *testing.B) {
@@ -92,8 +92,8 @@ func BenchmarkParse(b *testing.B) {
 
 func BenchmarkString(b *testing.B) {
 	for _, in := range []string{"123.456", "123456789012345.123456789012345678"} {
-		d, n := decimal.RequireFromString(in), numeric.Numeric24MustFromString(in)
-		w := n.Numeric()
+		d, n := decimal.RequireFromString(in), numeric.N192MustFromString(in)
+		w := numeric.FromN192(n)
 		b.Run("Decimal/"+in, func(b *testing.B) {
 			for b.Loop() {
 				sinkString = d.String()
@@ -114,8 +114,8 @@ func BenchmarkString(b *testing.B) {
 
 func BenchmarkRound(b *testing.B) {
 	const in = "123456789012345.123456789012345678"
-	d, n := decimal.RequireFromString(in), numeric.Numeric24MustFromString(in)
-	w := n.Numeric()
+	d, n := decimal.RequireFromString(in), numeric.N192MustFromString(in)
+	w := numeric.FromN192(n)
 	b.Run("Decimal", func(b *testing.B) {
 		for b.Loop() {
 			sinkDecimal = d.RoundBank(2)
@@ -147,8 +147,8 @@ func BenchmarkPow(b *testing.B) {
 		{"1.000137^3650", "1.000137", 3650},
 		{"1.05^-10", "1.05", -10},
 	} {
-		d, n := decimal.RequireFromString(tc.base), numeric.Numeric24MustFromString(tc.base)
-		w := n.Numeric()
+		d, n := decimal.RequireFromString(tc.base), numeric.N192MustFromString(tc.base)
+		w := numeric.FromN192(n)
 		b.Run("Decimal/"+tc.name, func(b *testing.B) {
 			for b.Loop() {
 				sinkDecimal, _ = d.PowInt32(int32(tc.exp))
@@ -170,11 +170,11 @@ func BenchmarkPow(b *testing.B) {
 func BenchmarkAvg(b *testing.B) {
 	texts := []string{"123.456", "-654.321", "9999999.9999999999", "0.0000000001"}
 	ds := make([]decimal.Decimal, len(texts))
-	ns := make([]numeric.Numeric24, len(texts))
+	ns := make([]numeric.N192, len(texts))
 	ws := make([]numeric.Numeric, len(texts))
 	for i, s := range texts {
-		ds[i], ns[i] = decimal.RequireFromString(s), numeric.Numeric24MustFromString(s)
-		ws[i] = ns[i].Numeric()
+		ds[i], ns[i] = decimal.RequireFromString(s), numeric.N192MustFromString(s)
+		ws[i] = numeric.FromN192(ns[i])
 	}
 	b.Run("Decimal", func(b *testing.B) {
 		for b.Loop() {
@@ -183,7 +183,7 @@ func BenchmarkAvg(b *testing.B) {
 	})
 	b.Run("Numeric24", func(b *testing.B) {
 		for b.Loop() {
-			sinkNumeric24 = numeric.Numeric24Avg(ns...)
+			sinkNumeric24 = numeric.N192Avg(ns...)
 		}
 	})
 	b.Run("Numeric", func(b *testing.B) {
