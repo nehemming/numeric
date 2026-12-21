@@ -33,9 +33,12 @@ jobs:
         with:
           version: v2.14
 
-      # The full-size run, which is also where coverage is measured.
+      # The full-size run, which is also where coverage is measured. A test
+      # is credited with what it runs in every package of the module: the
+      # arithmetic is in internal packages that the public ones forward to,
+      # and some adapters are tested from their parent package.
       - name: Run Tests
-        run: go test -coverprofile=coverage.out ./...
+        run: go test -coverpkg=./... -coverprofile=coverage.out ./...
 
       # Under the race detector the generated tests run at their short size:
       # they use one goroutine, and the detector makes the math/big oracles

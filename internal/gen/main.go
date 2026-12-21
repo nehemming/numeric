@@ -132,8 +132,11 @@ var targets = []target{
 	{src: "u128/int_test.go", dst: "i128/int_test.go", pkg: "i128_test", rules: append([]rule{text("numeric/u128", "numeric/i128")}, signedNames...)},
 	{src: "u128/int_test.go", dst: "i256/int_test.go", pkg: "i256_test", rules: append([]rule{text("numeric/u128", "numeric/i256")}, signedNames...)},
 	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu128/sql.go", rules: append([]rule{text("i128", "u128")}, unsignedSQL...)},
+	{src: "encoding/nsql/sqli128/sql_test.go", dst: "encoding/nsql/sqlu128/sql_test.go", pkg: "sqlu128_test", rules: append([]rule{text("i128", "u128")}, unsignedSQL...)},
 	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqli256/sql.go", rules: []rule{text("i128", "i256")}},
+	{src: "encoding/nsql/sqli128/sql_test.go", dst: "encoding/nsql/sqli256/sql_test.go", pkg: "sqli256_test", rules: []rule{text("i128", "i256")}},
 	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu256/sql.go", rules: append([]rule{text("i128", "u256")}, unsignedSQL...)},
+	{src: "encoding/nsql/sqli128/sql_test.go", dst: "encoding/nsql/sqlu256/sql_test.go", pkg: "sqlu256_test", rules: append([]rule{text("i128", "u256")}, unsignedSQL...)},
 	{src: "encoding/nsql/sqln256/sql.go", dst: "encoding/nsql/sqln128/sql.go", rules: []rule{
 		word("n256", "n128"),
 		word("sqln256", "sqln128"),
