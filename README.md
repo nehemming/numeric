@@ -2,12 +2,8 @@
 
 [![Build](https://github.com/nehemming/numeric/actions/workflows/ci.yml/badge.svg)](https://github.com/nehemming/numeric/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/nehemming/numeric.svg)](https://pkg.go.dev/github.com/nehemming/numeric)
-[![Go Report Card](https://goreportcard.com/badge/github.com/nehemming/numeric)](https://goreportcard.com/report/github.com/nehemming/numeric)
 [![codecov](https://codecov.io/gh/nehemming/numeric/branch/main/graph/badge.svg?token=5QUT0XZIUS)](https://codecov.io/gh/nehemming/numeric)
 [![License](https://img.shields.io/github/license/nehemming/numeric)](https://github.com/nehemming/numeric/blob/main/LICENSE)
-![status](https://img.shields.io/badge/status-beta-orange)
-
-> ⚠️ **Beta Release**: This library is under active development and its API may still change. [CHANGELOG.md](CHANGELOG.md) lists every breaking change. Feedback and issues are welcome.
 
 `numeric` is a Go module of fixed-size numbers for money, prices, quantities, ledgers and on-chain amounts: three decimal fixed-point types and four wide integers. Arithmetic is exact, deterministic and done on the stack, with no allocation.
 
@@ -577,7 +573,7 @@ cd checks && go test -run '^$' -bench . -benchmem
 - The laws of arithmetic are checked between the operations themselves, with no oracle to be wrong: a product divided by one factor gives the other, a quotient and remainder rebuild the dividend, and so on. `n256` and `n192`, whose multiply and divide are separate code, must agree on every operation.
 - Fuzz targets cover parsing, arithmetic, rounding, powers, binary decoding and JSON.
 - Allocation tests fail the build if any operation starts to allocate.
-- Mutation testing of every source file checked that the tests notice a deliberate bug. The changes the tests did not notice were given to independent reviewers to break; those that could change a result are now caught, and for the rest no input was found that tells them from the original. The review in [pull request 1](https://github.com/nehemming/numeric/pull/1) has the figures.
+- Mutation testing of every source file checked that the tests notice a deliberate bug. The changes the tests did not notice were given to independent reviewers to break; those that could change a result are now caught, and for the rest no input was found that tells them from the original.
 - What the marks claim is checked against exact rational arithmetic. Each operand is given the true values its mark allows, every operation is carried out on them with `math/big`, and a result must be unmarked only if all of them give exactly that value, and marked `~` only if all of them lie in the interval that mark means. A second test carries those true values through chains of several operations. Twelve deliberate weakenings of the rules each fail one or both.
 - A value is stored in one of two ways: as 64-bit words on amd64 and arm64, with the common operations done on the words in registers, and as 32-bit limbs everywhere else. The word paths are held bit for bit to the general routines on every kind of operand, and the whole suite runs on both forms: `go test -tags numeric_portable ./...` selects the limbs on any machine.
 - The suite passes on 32-bit and big-endian processors under emulation, on x86-64 under emulation, and CI runs it on Go 1.27.0, the oldest version supported.
