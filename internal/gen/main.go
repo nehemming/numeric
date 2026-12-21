@@ -105,7 +105,18 @@ var targets = []target{
 		word("n256", "n192"),
 		word("sqln256", "sqln192"),
 	}},
+	{src: "n128/example_test.go", dst: "n192/example_test.go", pkg: "n192_test", rules: []rule{
+		text("numeric/n128", "numeric/n192"), text("n128.", "n192."), text("// Output: 16\n", "// Output: 24\n"),
+	}},
+	{src: "n128/example_test.go", dst: "n256/example_test.go", pkg: "n256_test", rules: []rule{
+		text("numeric/n128", "numeric/n256"), text("n128.", "n256."), text("// Output: 16\n", "// Output: 32\n"),
+	}},
 	{src: "i128/int.go", dst: "i256/int.go", rules: wider},
+	{src: "u128/example_test.go", dst: "u256/example_test.go", pkg: "u256_test", rules: []rule{text("u128", "u256")}},
+	{src: "u128/example_test.go", dst: "i128/example_test.go", pkg: "i128_test", rules: []rule{text("u128", "i128")}},
+	{src: "u128/example_test.go", dst: "i256/example_test.go", pkg: "i256_test", rules: []rule{text("u128", "i256")}},
+	{src: "u128/example_unsigned_test.go", dst: "u256/example_unsigned_test.go", pkg: "u256_test", rules: []rule{text("u128", "u256")}},
+	{src: "i128/example_signed_test.go", dst: "i256/example_signed_test.go", pkg: "i256_test", rules: wider},
 	{src: "u128/int_test.go", dst: "u256/int_test.go", pkg: "u256_test", rules: []rule{text("numeric/u128", "numeric/u256")}},
 	{src: "u128/int_test.go", dst: "i128/int_test.go", pkg: "i128_test", rules: []rule{text("numeric/u128", "numeric/i128")}},
 	{src: "u128/int_test.go", dst: "i256/int_test.go", pkg: "i256_test", rules: []rule{text("numeric/u128", "numeric/i256")}},
