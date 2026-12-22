@@ -587,23 +587,6 @@ func (n Numeric) String() string {
 	return n.v.Wide().String()
 }
 
-// StringFixed returns n rounded half away from zero to places decimal places
-// and written with exactly that many, so 1.5 at two places is "1.50". places
-// is held between zero and the number of decimal places the type holds. The
-// '~' marker of a finite value is not written, and a result that is all
-// zeros has no minus sign. A value that rounds up past
-// the range is written as the limit of the range, a 1 followed by zeros. NaN
-// and an overflow are written as String writes them.
-func (n Numeric) StringFixed(places int) string {
-	return n.v.Wide().StringFixed(min(places, 18))
-}
-
-// AppendFixed appends the text StringFixed would return to b. It does not
-// allocate if b has room.
-func (n Numeric) AppendFixed(b []byte, places int) []byte {
-	return n.v.Wide().AppendFixed(b, min(places, 18))
-}
-
 // AppendText appends the text String would return to b. It does not allocate
 // if b has room, which makes it the way to format without garbage. It
 // implements encoding.TextAppender and never returns an error.
