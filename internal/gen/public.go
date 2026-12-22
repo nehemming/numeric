@@ -74,6 +74,9 @@ var own = map[string]string{
 // itself, in extra.go.
 var byHand = map[string]bool{
 	"Truncate": true, "RoundSignificant": true, "AppendBinary": true, "MarshalBinary": true, "UnmarshalBinary": true,
+	// The wider type doing the work would write its own number of decimal
+	// places, and its own limit for an overflow.
+	"StringFixed": true, "AppendFixed": true,
 }
 
 var decimals = []decimal{
@@ -264,10 +267,6 @@ func (d decimal) forward(b *strings.Builder, x fn) {
 			args = append(args, "cores("+p.name+")...")
 		case strings.HasPrefix(p.typ, "..."):
 			args = append(args, p.name+"...")
-		case d.narrowed && p.name == "places" && strings.HasSuffix(x.name, "Fixed"):
-			// The text has as many places as the type holds and no more,
-			// which for the wider type doing the work would be 36.
-			args = append(args, fmt.Sprintf("min(%s, %d)", p.name, d.frac))
 		default:
 			args = append(args, p.name)
 		}

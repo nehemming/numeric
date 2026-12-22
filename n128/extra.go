@@ -43,6 +43,36 @@ func (n Numeric) RoundSignificant(digits int, mode RoundMode) Numeric {
 	return n.Round(digits-1-top, mode)
 }
 
+// fracDigits is the number of decimal places the type holds.
+const fracDigits = 18
+
+// StringFixed returns n rounded half away from zero to places decimal places
+// and written with exactly that many, so 1.5 at two places is "1.50". places
+// is held between zero and the number of decimal places the type holds. The
+// '~' marker of a finite value is not written, and a result that is all
+// zeros has no minus sign. A value that rounds up past
+// the range is written as the limit of the range, a 1 followed by zeros. NaN
+// and an overflow are written as String writes them.
+func (n Numeric) StringFixed(places int) string {
+	w := n.v.Wide()
+	if w.HasOverflow() {
+		// The wider type would write its own limit, which has more places.
+		return w.String()
+	}
+	return w.StringFixed(min(places, fracDigits))
+}
+
+// AppendFixed appends the text StringFixed would return to b. It does not
+// allocate if b has room.
+func (n Numeric) AppendFixed(b []byte, places int) []byte {
+	w := n.v.Wide()
+	if w.HasOverflow() {
+		b, _ = w.AppendText(b) // AppendText never fails
+		return b
+	}
+	return w.AppendFixed(b, min(places, fracDigits))
+}
+
 // binarySize is the length of the binary encoding.
 const binarySize = 16
 

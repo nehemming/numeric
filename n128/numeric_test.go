@@ -250,6 +250,53 @@ func TestJSON(t *testing.T) {
 	}
 }
 
+// An overflow is written at fixed places as String writes it: the limit of
+// this type, which has eighteen decimal places, and not that of the wider
+// type the text is made through.
+func TestFixedOfAnOverflow(t *testing.T) {
+	for text, want := range map[string]string{
+		"<1":    "<999999999999999999.999999999999999999",
+		"-<1":   "-<999999999999999999.999999999999999999",
+		"~<1":   "~<999999999999999999.999999999999999999",
+		"~-<1":  "~-<999999999999999999.999999999999999999",
+		"~~<1":  "~<999999999999999999.999999999999999999",
+		"~~-<1": "~-<999999999999999999.999999999999999999",
+	} {
+		n, err := n128.FromString(text)
+		if err != nil || !n.HasOverflow() {
+			t.Fatalf("FromString(%q) = %s, %v", text, n, err)
+		}
+		if got := n.String(); got != want {
+			t.Errorf("String of %s = %s, want %s", text, got, want)
+		}
+		for _, places := range []int{-1, 0, 2, 18, 19, 36, 99} {
+			if got := n.StringFixed(places); got != want {
+				t.Errorf("StringFixed(%d) of %s = %s, want %s", places, text, got, want)
+			}
+			if got := string(n.AppendFixed([]byte("x"), places)); got != "x"+want {
+				t.Errorf("AppendFixed(%d) of %s = %s, want x%s", places, text, got, want)
+			}
+		}
+		// What is written reads back as the same value.
+		if back, err := n128.FromString(n.StringFixed(2)); err != nil || back != n {
+			t.Errorf("FromString(StringFixed(2)) of %s = %s, %v", text, back, err)
+		}
+	}
+
+	// A sum past the range, and a value that only rounds up to the limit,
+	// which is still written as a one followed by zeros.
+	top := must(t, "999999999999999999.999999999999999999")
+	if got := top.Add(top).StringFixed(2); got != "<999999999999999999.999999999999999999" {
+		t.Errorf("StringFixed(2) of a sum past the range = %s", got)
+	}
+	if got := top.StringFixed(2); got != "1000000000000000000.00" {
+		t.Errorf("StringFixed(2) of the largest value = %s", got)
+	}
+	if got := n128.NaN().StringFixed(2); got != "NaN" {
+		t.Errorf("StringFixed(2) of NaN = %s", got)
+	}
+}
+
 func TestFormat(t *testing.T) {
 	n := must(t, "-1234.5678")
 	for verb, want := range map[string]string{

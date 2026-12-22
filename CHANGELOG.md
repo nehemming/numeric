@@ -10,6 +10,7 @@
 - Added SQL adapters for the wider decimals.
 - Added `numeric.v1.N384` and `numeric.v1.N512` protobuf messages, with `NewN384`, `AsN384`, `NewN512`, `AsN512` and Decimal conversions in `encoding/nproto`. The v1 schema gains these two messages and no others change.
 - Added `MarshalJSONTo` to the integer types, `i128`, `u128`, `i256` and `u256`, so they write JSON straight into an encoder as the decimal types do.
+- Fixed `StringFixed` and `AppendFixed` of an N128 overflow, which wrote the limit of N192 with 36 decimal places. They now write the limit of N128 with 18, as `String` does.
 
 The earlier [arithmetic review](https://github.com/nehemming/numeric/pull/1) covers the changes to parsing, formatting and the default width. Tests use `math/big` as a reference and compare N192 and N256 with shopspring/decimal.
 
