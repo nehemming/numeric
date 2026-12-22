@@ -1,82 +1,81 @@
 # u128
 
-Package `u128` is an unsigned integer of 128 bits, in 16 bytes with no pointers.
+Use `u128.UInt` for non-negative balances, counters and identifiers that exceed `uint64`. Each value takes 16 bytes. Subtraction reports when a debit exceeds the balance.
 
-```go
-import "github.com/nehemming/numeric/u128"
-
-unit := u128.MustFromString("1000000000000000000") // 10^18
-total, ok := unit.Mul(u128.FromUint64(250))         // 250000000000000000000, true
-```
-
-| | |
+| Property | U128 |
 |---|---|
-| Type | `u128.UInt` |
-| Size | 16 bytes |
-| Smallest value | 0 |
-| Largest value | 2<sup>128</sup> − 1 (340,282,366,920,938,463,463,374,607,431,768,211,455, 39 digits) |
-| Allocations | none, except the methods that return a new string, byte slice or `big.Int`; `AppendText` and `AppendBinary` allocate nothing |
+| Minimum | 0 |
+| Maximum | 2<sup>128</sup> − 1 |
+| Step | 1 |
+| Storage | 16 bytes, no pointers |
 
-It holds token balances and supplies counted in their smallest unit, identifiers such as UUIDs and IPv6 addresses, and any count a `uint64` is too small for.
+`MinValue()` and `MaxValue()` return the inclusive limits. A zero-initialised value represents 0.
 
-This package stands on its own. The four integer types of the module, [`i128`](../i128), [`u128`](../u128), [`i256`](../i256) and [`u256`](../u256), have the same names in each, and the parent package [`numeric`](..) gathers them with the decimal types.
-
-## Arithmetic is checked
-
-An integer has no spare bit to record that a result went out of range, so each operation returns the result and whether it is the true one:
+## Quick start
 
 ```go
-sum, ok := a.Add(b)      // ok is false if the true sum is out of range
-q, ok := a.Div(b)        // ok is false if b is zero; q is then zero, and nothing panics
-total, ok := u128.Sum(xs...)
+package main
+
+import (
+    "fmt"
+
+    "github.com/nehemming/numeric/u128"
+)
+
+func main() {
+    balance := u128.MustFromString("250000000000000000000")
+    debit := u128.MustFromString("1000000000000000000")
+    next, ok := balance.Sub(debit)
+    if !ok {
+        fmt.Println("Insufficient balance")
+        return
+    }
+    fmt.Println(next) // 249000000000000000000
+}
 ```
 
-- When `ok` is false, the result of `Add`, `Sub`, `Mul`, `Neg` and `Pow` is the true result wrapped to 128 bits, as Go's own integers wrap.
-- `WrappingAdd`, `WrappingSub`, `WrappingMul` and `WrappingNeg` return that wrapped result alone, for code that wants modular arithmetic.
-- `Div`, `Mod` and `DivRem` by zero return zero and `false`.
-- `Neg` returns `false` for anything but zero.
-- `And`, `Or`, `Xor`, `Not`, `Lsh`, `Rsh`, `Bit`, `BitLen` and `TrailingZeros` work on the bits.
-- Values are plain comparable structs: `==` works, and so does use as a map key. `Cmp`, `IsLessThan` and the rest order them.
+Import `github.com/nehemming/numeric/u128` for this type alone. The [top-level package](../README.md#imports-and-names) exposes `u128.UInt` as `numeric.U128`. `numeric.U128Parse` calls `u128.Parse`. No conversion is needed between those names.
 
-## Using it under your own name
+This example stores raw units. With 18 decimals per token, the balance starts at 250 tokens and the debit is one token. Use [U256](../u256/README.md) when counts can reach 2<sup>128</sup>.
 
-The unsigned integer packages call their type `UInt`, the signed ones `Int`, and all four have the same functions. Import the one you want under a name of your own and the choice of type is one line of your program:
+## Checked arithmetic
+
+Check `ok` before using a result. `Add`, `Sub`, `Mul`, `Neg` and `Pow` return the low 128 bits and `false` on overflow. `Sum` reports `false` if any running total overflows.
+
+`Sub` reports `false` when the result would be negative. `Neg` reports `true` only for zero. `Div` rounds down to a whole quotient. `Div`, `Mod` and `DivRem` return zero results and `false` on division by zero.
 
 ```go
-import wide "github.com/nehemming/numeric/u128"
-
-type Balance = wide.Int
+sum, ok := u128.MaxValue().Add(u128.One())
+fmt.Println(sum == u128.MinValue(), ok) // true false
 ```
 
-To move to another type later, such as [`u256`](../u256), change the import path.
+Use `WrappingAdd`, `WrappingSub`, `WrappingMul` and `WrappingNeg` for arithmetic modulo 2<sup>128</sup>. Use `Cmp` for ordering and `==` for equality. Values work as map keys.
+
+## Parsing and conversions
+
+- `Parse` and `FromString` accept decimal digits with an optional `+`. A minus sign is accepted only for zero. Whitespace, fractions, exponents, hexadecimal prefixes and out-of-range values produce errors. `MustFromString` panics on error.
+- `FromUint64` accepts every `uint64`. `FromInt64`, `FromBig`, `Int64()` and `Uint64()` return a range flag. `Big()` returns a `*big.Int`.
+- `u256.FromU128` widens every U128 exactly. `x.U128()` on U256 returns the low 128 bits and a range flag.
+- `i128.FromU128` and `x.U128()` on a signed value convert between [I128](../i128/README.md) and U128. Check `ok` when changing signedness.
+- `n256.FromU128(x)` preserves the integer exactly for magnitudes below 10<sup>36</sup>. The [decimal scale](../README.md#decimal-and-integer-representations) gives you 36 fractional places for subsequent calculations. The reverse method `x.U128()` takes the whole part toward zero. Check `IsExact()`, `IsInteger()` and the range flag for a lossless conversion.
 
 ## Memory layout
 
-A `UInt` is two 64-bit words, 16 bytes, with no pointers.
+The representation uses two 64-bit words in base 2<sup>64</sup>, most significant first. The value is unsigned binary. `Words()` and `FromWords` use `hi` and `lo` in that order. The value is `hi × 2^64 + lo`. `Rsh` shifts in zeros.
 
 ```
 word 0 (hi)  | bits 127 … 64 of the number |
 word 1 (lo)  | bits  63 …  0 of the number |
 ```
 
-The number is `hi × 2^64 + lo`: plain binary, the more significant word first. `Words()` and `FromWords(hi, lo)` give and take the two words.
-
-Each word is stored in the byte order of the machine, so on a little-endian machine the bytes in memory are not in the order of the binary encoding below.
-
 ## Binary and text encoding
 
-- `AppendBinary` and `MarshalBinary` write 16 bytes: the number, most significant byte first. It is the same on every platform, and the encodings sort as the numbers do. `UnmarshalBinary` accepts exactly 16 bytes.
-- `String`, `AppendText` and `MarshalText` write decimal digits. `FromString` and `Parse` read digits after an optional sign and refuse anything else: no spaces, no decimal point, no exponent, no `0x`.
-- JSON carries the value as a string, so that no reader loses digits by taking it for a float. A bare JSON number is accepted on input.
-- `fmt` verbs `%v`, `%s`, `%d`, `%x`, `%X` and `%q` work with width and the usual flags; `%#v` prints `u128.UInt(…)`.
+`AppendBinary` and `MarshalBinary` write exactly 16 bytes, most significant byte first. `UnmarshalBinary` requires that length. Each in-memory word uses the machine's byte order.
 
-## Conversions
+`String`, `AppendText` and `MarshalText` write base-10 text. JSON output is a quoted decimal string. Input also accepts a bare JSON integer. Use `%d` for decimal display or `%x` and `%X` for hexadecimal.
 
-- `u256.FromU128` and the `U128()` method of [`u256`](../u256) convert to and from the wider type.
-- `FromInt64`, `FromUint64`, `FromFloat64`, `FromBig` and their reverses `Int64()`, `Uint64()`, `Float64()` and `Big()` convert to and from the built-in types and `math/big`.
-- Every decimal type converts to and from this one: `n256.FromU128(x)` makes a decimal, and the `U128()` method of [`n128`](../n128), [`n192`](../n192) and [`n256`](../n256) gives a decimal's whole part, cut toward zero.
-- Text, JSON and `fmt` are built in. [`encoding/nsql/sqlu128`](../encoding/nsql) adapts the type to `database/sql`, and [`encoding/nproto`](../encoding/nproto) to protocol buffers.
+## Performance and reference
 
-## Examples and reference
+[Core arithmetic benchmarks](../README.md#performance) report zero heap allocations. Pass a buffer with enough capacity to `AppendText` or `AppendBinary` to reuse storage.
 
-Every function and method has a runnable example in the `example_*_test.go` files of this directory, which `go test` checks. The reference is at [pkg.go.dev](https://pkg.go.dev/github.com/nehemming/numeric/u128).
+[Examples](example_test.go) · [Go reference](https://pkg.go.dev/github.com/nehemming/numeric/u128) · [SQL](../encoding/nsql/README.md) · [Protocol buffers](../encoding/nproto/README.md) · [All types](../README.md#choosing-a-type)

@@ -9,6 +9,8 @@ import (
 	"github.com/nehemming/numeric/encoding/nsql/sqln128"
 	"github.com/nehemming/numeric/encoding/nsql/sqln192"
 	"github.com/nehemming/numeric/encoding/nsql/sqln256"
+	"github.com/nehemming/numeric/encoding/nsql/sqln384"
+	"github.com/nehemming/numeric/encoding/nsql/sqln512"
 	"github.com/nehemming/numeric/encoding/nsql/sqlu128"
 	"github.com/nehemming/numeric/encoding/nsql/sqlu256"
 )
@@ -19,6 +21,8 @@ import (
 // gives, and four where a word is aligned to four bytes.
 func TestNullableSizes(t *testing.T) {
 	for name, c := range map[string][3]uintptr{
+		"sqln512.NullNumericVal": {unsafe.Sizeof(sqln512.NullNumericVal{}), unsafe.Sizeof(sqln512.NumericVal{}), unsafe.Alignof(sqln512.NumericVal{})},
+		"sqln384.NullNumericVal": {unsafe.Sizeof(sqln384.NullNumericVal{}), unsafe.Sizeof(sqln384.NumericVal{}), unsafe.Alignof(sqln384.NumericVal{})},
 		"sqln256.NullNumericVal": {unsafe.Sizeof(sqln256.NullNumericVal{}), unsafe.Sizeof(sqln256.NumericVal{}), unsafe.Alignof(sqln256.NumericVal{})},
 		"sqln256.NullNumericStr": {unsafe.Sizeof(sqln256.NullNumericStr{}), unsafe.Sizeof(sqln256.NumericStr{}), unsafe.Alignof(sqln256.NumericStr{})},
 		"sqln192.NullNumericVal": {unsafe.Sizeof(sqln192.NullNumericVal{}), unsafe.Sizeof(sqln192.NumericVal{}), unsafe.Alignof(sqln192.NumericVal{})},

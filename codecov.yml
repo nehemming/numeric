@@ -23,7 +23,10 @@ component_management:
         - "n128/**"
         - "n192/**"
         - "n256/**"
+        - "n384/**"
+        - "n512/**"
         - "internal/dec36/**"
+        - "internal/dec72/**"
     - component_id: integers
       name: integer types
       paths:

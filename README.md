@@ -5,637 +5,465 @@
 [![codecov](https://codecov.io/gh/nehemming/numeric/branch/main/graph/badge.svg?token=5QUT0XZIUS)](https://codecov.io/gh/nehemming/numeric)
 [![License](https://img.shields.io/github/license/nehemming/numeric)](https://github.com/nehemming/numeric/blob/main/LICENSE)
 
-`numeric` is a Go module of fixed-size numbers for money, prices, quantities, ledgers and on-chain amounts: three decimal fixed-point types and four wide integers. Arithmetic is exact, deterministic and done on the stack, with no allocation.
-
-It is built for one job. A fixed-precision value has a known size, needs no heap and no garbage collection, and makes a result that lost digits or left the range visible in the value itself. Where a program needs arbitrary precision, or a scale that varies from value to value, [shopspring/decimal](https://github.com/shopspring/decimal) is the established library and the better tool. Where the precision is known in advance and speed and allocation matter, this module is tuned for that case.
+Numeric brings **fixed-point decimals and checked integers** to Go. Use it to calculate fees, total a ledger or price an order book when you know the range and precision your calculations need.
 
 ## Features
 
-- Seven value types, each in a package of its own, with the same names in each. See [Choosing a type](#choosing-a-type).
-- **No allocation** in arithmetic, comparison, rounding or parsing. Tests enforce it.
-- **Exact decimals.** Addition, subtraction and rounding are exact. Multiplication, division and powers give the true result truncated at the last decimal place.
-- **Every loss is marked.** A decimal that dropped digits or left the range carries a mark, and so does anything computed from it. A result with no mark is the true result.
-- **Checked integers.** Each integer operation returns its result and whether it is in range. Wrapping arithmetic is there under its own name.
-- Seven rounding modes, `Quantize` for tick sizes, and rounding to significant digits.
-- `Band`: gather a slice of records into price bands, as a level-2 feed needs, without allocating.
-- Text, JSON, binary, `database/sql` and protocol buffer support for every type.
-- No dependencies and pure Go, with the same results on every platform.
-- Checked against `math/big` and shopspring/decimal on millions of generated cases, and fuzzed.
+- **Pure Go with no external dependencies.** The core module uses only the Go standard library.
+- **Zero heap allocations** for core arithmetic, comparisons and rounding. [Allocation tests](alloc_external_test.go) check this across the public API.
+- **Fast decimal arithmetic.** Numeric includes optimised paths for amd64 and arm64. In [our benchmarks](#performance) on an Apple M4 Pro, N256 addition took 2.11 ns and multiplication took 4.22 ns per operation.
+- **Predictable memory use.** [Five decimals and four integers](#choosing-a-type) occupy 16 to 64 bytes per value, with no pointers.
+- **Visible precision loss.** Decimals flag discarded digits and overflow. Checked integers return an `ok` flag.
+- **Precise rounding.** Choose from [seven rounding modes](#rounding), round to significant digits or use `Quantize` for tick sizes.
+- **Exact intermediate products.** [Widen two exact N256 inputs to N512](#using-a-wider-intermediate) to keep every digit of their product.
 
----
+[Quick start](#quick-start) · [Choosing a type](#choosing-a-type) · [Performance](#performance) · [Rounding](#rounding) · [Result flags](#inexact-results-overflow-and-nan) · [Proof and limits](#proof-and-limits) · [API reference](https://pkg.go.dev/github.com/nehemming/numeric)
 
-## Choosing a type
+## Quick start
 
-| Package | Type | Size | Range | Decimal places | Typical use |
-|---|---|--:|---|--:|---|
-| [`n256`](n256) | `Numeric` | 32 bytes | below 10<sup>36</sup> | 36 | the default: token amounts in their smallest unit, prices, anything |
-| [`n192`](n192) | `Numeric` | 24 bytes | below 10<sup>18</sup> | 36 | large slices of prices and rates |
-| [`n128`](n128) | `Numeric` | 16 bytes | below 10<sup>18</sup> | 18 | currency amounts; half the memory of `n256` |
-| [`i128`](i128) | `Int` | 16 bytes | ±1.7 × 10<sup>38</sup> | 0 | signed counts of a smallest unit |
-| [`u128`](u128) | `UInt` | 16 bytes | 0 to 3.4 × 10<sup>38</sup> | 0 | balances, supplies, identifiers |
-| [`i256`](i256) | `Int` | 32 bytes | ±5.8 × 10<sup>76</sup> | 0 | signed EVM words |
-| [`u256`](u256) | `UInt` | 32 bytes | 0 to 1.2 × 10<sup>77</sup> | 0 | EVM words: on-chain balances and amounts |
+Install with Go 1.27 or later.
 
-Each package has a README of its own with the type's details and its exact layout in memory.
-
-Eighteen decimal places are more than any fiat currency settles in, so `n128` is enough for currency amounts outside crypto. An amount in the smallest unit of an 18-decimal token passes 10<sup>18</sup> at one whole token, which is beyond `n192` and `n128`: use `n256`, or an integer type.
-
----
-
-## Installation
-
-```bash
+```sh
 go get github.com/nehemming/numeric
 ```
 
-Requires Go 1.27 or later.
+For three items at 19.99 each, calculate 7.25% tax on the subtotal. Round the tax once to the nearest cent using half-even rounding.
 
-There are two ways to use the module.
+```go
+package main
 
-**One type.** Import that type's package. Every decimal package calls its type `Numeric`, the signed integer packages call theirs `Int` and the unsigned ones `UInt`, and the functions have the same plain names in each. Nothing of the other types is in the way.
+import (
+    "fmt"
+
+    "github.com/nehemming/numeric"
+)
+
+func main() {
+    price := numeric.MustFromString("19.99")
+    qty := numeric.FromInt(3)
+    rate := numeric.MustFromString("0.0725")
+
+    net := price.Mul(qty)                                // 59.97
+    tax := net.Mul(rate).Round(2, numeric.RoundHalfEven) // 4.35
+    total := net.Add(tax)
+    if !total.IsExact() {
+        fmt.Println("Cannot invoice", total)
+        return
+    }
+    fmt.Println(total.StringFixed(2)) // 64.32
+}
+```
+
+Use `MustFromString` for known constants. For user input, [use `Parse`](#reading-decimals) and handle the error. `StringFixed` formats a value for display and can hide an inexact result.
+
+## Choosing a type
+
+Each type has its own Go package. Import that package directly for one type, or import `github.com/nehemming/numeric` to use all nine together through type aliases.
+
+**The default is N256.** `numeric.Numeric`, `numeric.N256` and `n256.Numeric` are the same Go type.
+
+### Decimal and integer representations
+
+The letter identifies the representation. The number gives the size in bits. All three families can represent the same amount exactly when you choose the right unit.
+
+| Family | Representation | Example for a credit of $12.34 |
+|---|---|---|
+| **N** | Signed decimal with a fixed number of fractional places | `12.34` dollars |
+| **I** | Signed binary integer in two's complement | `1234` cents, or `-1234` for a debit |
+| **U** | Unsigned binary integer | `1234` cents as a non-negative count |
+
+**N uses a fixed decimal scale.** Each 64-bit word holds 18 decimal digits (base 10<sup>18</sup>). The 32-bit layout groups nine digits per limb (base 10<sup>9</sup>). For example, N128 stores `12.34` as a whole part of `12` and a fractional part of `340000000000000000` × 10<sup>−18</sup>. The decimal point stays fixed, so prices and rates share a predictable step.
+
+**I and U use base 2<sup>64</sup>**, with each word holding 64 binary digits. The application chooses the unit. With cents as the unit, one integer step is exactly `0.01` dollars. Use I when the sign carries meaning and U for non-negative quantities.
+
+### Decimals
+
+All five decimals are signed. Minimum and maximum are inclusive. The step is the spacing between consecutive values.
+
+| Package and type | Top-level name | Bytes | Whole digits | Decimal places | Minimum | Maximum | Step |
+|---|---|---:|---:|---:|---|---|---|
+| [`n128.Numeric`](n128/README.md) | `numeric.N128` | 16 | 18 | 18 | −10<sup>18</sup> + 10<sup>−18</sup> | 10<sup>18</sup> − 10<sup>−18</sup> | 10<sup>−18</sup> |
+| [`n192.Numeric`](n192/README.md) | `numeric.N192` | 24 | 18 | 36 | −10<sup>18</sup> + 10<sup>−36</sup> | 10<sup>18</sup> − 10<sup>−36</sup> | 10<sup>−36</sup> |
+| [`n256.Numeric`](n256/README.md) | `numeric.Numeric` or `numeric.N256` | 32 | 36 | 36 | −10<sup>36</sup> + 10<sup>−36</sup> | 10<sup>36</sup> − 10<sup>−36</sup> | 10<sup>−36</sup> |
+| [`n384.Numeric`](n384/README.md) | `numeric.N384` | 48 | 36 | 72 | −10<sup>36</sup> + 10<sup>−72</sup> | 10<sup>36</sup> − 10<sup>−72</sup> | 10<sup>−72</sup> |
+| [`n512.Numeric`](n512/README.md) | `numeric.N512` | 64 | 72 | 72 | −10<sup>72</sup> + 10<sup>−72</sup> | 10<sup>72</sup> − 10<sup>−72</sup> | 10<sup>−72</sup> |
+
+- **N128** suits balances and invoices. It holds every cent amount from `-999999999999999999.99` to `999999999999999999.99`.
+- **N192** keeps N128's whole-number range and doubles the fractional places for prices and rates.
+- **N256** holds larger products and totals. [Any two exact N128 values multiply exactly in N256](#when-is-arithmetic-exact).
+- **N384** keeps all the digits of an N192 product. It has the same whole range as N256 and twice the fractional precision.
+- **N512** holds the full product of any two exact N256 inputs, with 72 digits on each side of the decimal point.
+
+### Using a wider intermediate
+
+Keep balances at the width you need for storage. Widen the inputs to the calculation that needs more digits, round once at the required scale and check the result after narrowing.
+
+For example, the product below is 10<sup>40</sup>. It overflows N256 even though the final answer fits.
+
+```go
+a := numeric.MustFromString("1e25")
+b := numeric.MustFromString("1e15")
+divisor := numeric.MustFromString("1e30")
+
+product := numeric.N512FromN256(a).Mul(numeric.N512FromN256(b))
+result := product.Div(numeric.N512FromN256(divisor)).Round(2, numeric.RoundHalfEven).N256()
+fmt.Println(result, result.IsExact()) // 10000000000 true
+```
+
+For N192 inputs, use `numeric.N384FromN192` and narrow with `N192()`. If you keep a million intermediate values in a slice, N384 saves 16 MB compared with N512. [The product guarantee](#when-is-arithmetic-exact) covers one multiplication of exact inputs. Sums of products, further multiplications and division still need range and precision checks.
+
+### Integers
+
+Use an integer for a count, identifier or balance in indivisible units. Both endpoints are included.
+
+| Package and type | Top-level name | Bytes | Minimum | Maximum | Example |
+|---|---|---:|---:|---:|---|
+| [`i128.Int`](i128/README.md) | `numeric.I128` | 16 | −2<sup>127</sup> | 2<sup>127</sup> − 1 | Signed ledger entries |
+| [`u128.UInt`](u128/README.md) | `numeric.U128` | 16 | 0 | 2<sup>128</sup> − 1 | Non-negative counters |
+| [`i256.Int`](i256/README.md) | `numeric.I256` | 32 | −2<sup>255</sup> | 2<sup>255</sup> − 1 | Products of two signed 128-bit integers |
+| [`u256.UInt`](u256/README.md) | `numeric.U256` | 32 | 0 | 2<sup>256</sup> − 1 | Raw `uint256` balances |
+
+### Imports and names
+
+With a direct import, use the package's short names.
 
 ```go
 import "github.com/nehemming/numeric/n128"
 
-price := n128.MustFromString("19.99")
+func subtotal(price n128.Numeric, qty int64) n128.Numeric {
+    return price.Mul(n128.FromInt(qty))
+}
 ```
 
-**Several types.** Import the parent package, which has all seven side by side. `Numeric` is the default type, `n256.Numeric`, and its functions have plain names. The others are `N192`, `N128`, `I128`, `U128`, `I256` and `U256`, and their functions carry the type as a prefix.
+With the top-level import, use a type prefix to select a width. Unprefixed decimal functions use N256. Either version of `subtotal` accepts the same arguments and returns the same type.
 
 ```go
 import "github.com/nehemming/numeric"
 
-price := numeric.MustFromString("19.99")       // numeric.Numeric, which is n256.Numeric
-small := numeric.N128MustFromString("19.99")   // numeric.N128, which is n128.Numeric
-units := numeric.U256MustFromString("1000000") // numeric.U256, which is u256.UInt
+func subtotal(price numeric.N128, qty int64) numeric.N128 {
+    return price.Mul(numeric.N128FromInt(qty))
+}
 ```
 
-The names in the parent package are aliases, so the two ways mix freely: a `numeric.N128` is an `n128.Numeric`.
+For example, `numeric.Parse` and `numeric.N256Parse` both call `n256.Parse`. `numeric.N128Parse` calls `n128.Parse` and `numeric.U256Parse` calls `u256.Parse`.
 
-### Naming the type yourself
+### Can fixed precision replace arbitrary precision?
 
-If you prefer a shorter or more specific name, import the package under a name of your own and alias the type. Because every package has the same names inside, the choice of type is then one line of your program.
+Yes, when the inputs and intermediate results fit and the rounding rules match your application. Check the unit of account, the largest product or running total, and the number of fractional digits needed before rounding.
+
+[shopspring/decimal](https://github.com/shopspring/decimal) is a good fit when precision needs to grow with the calculation or the scale varies by value. We use its arbitrary-precision arithmetic as an [independent reference](checks/README.md) for testing Numeric. When the range and scale are known in advance, Numeric offers fixed-size storage and allocation-free core arithmetic.
+
+**Fiat amounts.** N128 stores amounts in [JPY (0 decimal places), USD (2) and KWD (3)](https://docs.adyen.com/development-resources/currency-codes) exactly when expressed in major units with magnitude below 10<sup>18</sup>. For example, calculate a fee in dollars with N128, round it to cents under your settlement policy and record the signed cent count with I128.
+
+**Tokens and DeFi.** [ERC-20](https://eips.ethereum.org/EIPS/eip-20) uses `uint256` for balances. The token's `decimals()` metadata is optional. For a token with 18 decimal places, one token is 10<sup>18</sup> raw units.
+
+The same transfer of **1.25 tokens** can appear as a token amount in a price calculation, a signed entry in a ledger and an unsigned count on the network.
+
+| Type | Representation | Value for a credit of 1.25 tokens | Range in that unit |
+|---|---|---:|---|
+| N128 and N192 | Token balance | `1.25` | 0 to under 10<sup>18</sup> tokens |
+| N256 and N384 | Token balance | `1.25` | 0 to under 10<sup>36</sup> tokens |
+| N512 | Token balance | `1.25` | 0 to (2<sup>256</sup> − 1) / 10<sup>18</sup> tokens, the full ERC-20 range |
+| I256 | Signed change in raw units | `1250000000000000000` | −2<sup>255</sup> to 2<sup>255</sup> − 1 raw units |
+| U256 | Balance in raw units | `1250000000000000000` | 0 to 2<sup>256</sup> − 1 raw units |
+
+**U256 and N512 both cover every balance at this scale.** U256 stores the raw count directly. Dividing that count by 10<sup>18</sup> gives an amount below 10<sup>60</sup> tokens with at most 18 fractional places. N512 represents every such amount exactly.
+
+Apply the token's scale while parsing to convert even the largest raw balance in one step.
 
 ```go
-import dec "github.com/nehemming/numeric/n128"
-
-type Amount = dec.Numeric
-
-func total(lines []Amount) Amount { return dec.Sum(lines...) }
+raw := numeric.U256MustFromString("1250000000000000000")
+tokens, err := numeric.N512Parse(raw.String() + "e-18")
+if err != nil {
+    return err
+}
+fmt.Println(tokens) // 1.25
 ```
 
-To move to `n256` later, change the import path. `dec.FromString`, `dec.Sum`, `dec.Zero` and the methods all mean the same thing there.
+Choose the arithmetic that matches the calculation. N256 gives the exact product of an 18-place price and an 18-place quantity when the magnitude is below 10<sup>36</sup>. To reproduce a protocol calculation, follow its integer widths and rounding rules. For example, [Uniswap v3's `FullMath.mulDiv`](https://github.com/Uniswap/v3-core/blob/main/contracts/libraries/FullMath.sol) uses a 512-bit unsigned integer product before division.
 
----
+## Performance
 
-## Basic usage
+The following operations measured **0 B/op and 0 allocs/op**. Times are median nanoseconds per operation across three 250 ms runs with Go 1.27.2 on an Apple M4 Pro (`darwin/arm64`).
 
-The examples below use the parent package and its default type. They apply to all three decimal types.
+| Operation | N128 | N192 | N256 | I128 | U128 | I256 | U256 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Add | 2.40 | 1.75 | 2.11 | 1.67 | 1.64 | 1.62 | 1.59 |
+| Subtract | 2.83 | 2.15 | 2.63 | 1.61 | 1.61 | 1.62 | 1.59 |
+| Multiply | 3.58 | 4.40 | 4.22 | 2.34 | 1.60 | 3.89 | 1.64 |
+| Divide | 22.54 | 21.63 | 21.59 | 6.00 | 3.98 | 19.08 | 15.70 |
+| Compare | 1.89 | 1.62 | 1.65 | 1.60 | 1.60 | 1.68 | 1.62 |
+| `FromString` | 29.84 | 26.90 | 27.39 | 24.67 | 23.04 | 27.28 | 26.14 |
+| `AppendText` with a reusable buffer | 18.55 | 17.51 | 17.41 | 30.57 | 29.95 | 36.20 | 34.43 |
+
+The decimal inputs are `19456.123456` and `3.75` for [N128](n128/benchmark_test.go), and `12345.6789` and `987.654` for [N192 and N256](internal/dec36/benchmark_test.go). The [integer benchmarks](u128/benchmark_test.go) multiply two single-word operands, divide a 97-bit value by a single-word divisor and use 30 digits for text.
+
+On arm64 and amd64, N128 multiplies exact values directly. N256 can use the same four partial products when both magnitudes are below 10<sup>18</sup> and have at most 18 fractional places. The `numeric_portable` tag selects the reference implementation.
+
+N384 and N512 use separate code with 72 fractional places. [Widening both inputs and multiplying](wide_benchmark_test.go) took **64.22 ns** for N192 → N384 and **76.39 ns** for N256 → N512. Both used the same inputs as N256 above and allocated zero bytes.
+
+The table measures repeated operations on fixed inputs. Other N256 workloads illustrate how the cost changes.
+
+- Updating a running balance with mixed credits and debits took **7.63 ns per entry**.
+- Dividing a full-width value by `7.000000001000000002000000003` took **156 ns**.
+- [Banding](#banding) 1,000 price levels into ticks of 0.25 took **10.7 µs sorted** and **72.2 µs shuffled** with a reusable output slice.
+- `String` took **24.78 ns** and allocated once. Use `AppendText`, `AppendFixed` or `AppendBinary` with enough spare capacity to reuse storage.
+
+Run the benchmarks from the repository root.
+
+```sh
+go test -p 1 -run '^$' -bench . -benchmem -benchtime 250ms -count 3 \
+    . ./internal/dec36 ./n128 ./i128 ./u128 ./i256 ./u256
+```
+
+### Benchmarks with shopspring/decimal
+
+The [side-by-side tables](checks/README.md#individual-operations) show time and heap allocations for shopspring/decimal, N192 and N256 on the same inputs. The [complete calculations](checks/README.md#complete-calculations) also include `float64` and show how precision and rounding affect the results.
+
+## Reading decimals
 
 ```go
-price := numeric.MustFromString("19.99")
-qty := numeric.FromInt(3)
-rate := numeric.MustFromString("0.0725")
-
-net := price.Mul(qty)                                 // 59.97
-tax := net.Mul(rate).Round(2, numeric.RoundHalfEven)  // 4.35
-total := net.Add(tax)                                 // 64.32
+amount, err := numeric.Parse("1234.50")
+if err != nil {
+    return err
+}
+fmt.Println(amount, amount.Scale(), amount.Precision()) // 1234.5 1 5
 ```
 
-### Creating numbers
+| Function | Use it for | Behaviour |
+|---|---|---|
+| `Parse`, `ParseBytes` | Request fields, imported amounts | Require an exact value in range. Malformed input wraps `ErrParseFormatNumeric`. Empty text, NaN, marks, overflow and lost digits wrap `ErrNotExact`. |
+| `FromString`, `FromBytes` | Reading Numeric's own text | Accept special values and marks. Empty text gives NaN. Out-of-range or inexact numbers carry a mark. Malformed input returns NaN and an error. |
+| `MustFromString` | Known literals | Follows `FromString` and panics on a parsing error. A mark alone does not cause a panic. |
+| `FromInt` | An `int64` | Converts directly and marks overflow if necessary. |
+| `FromFloat64` | Existing floating-point data | Starts from the shortest decimal that round-trips to the float. Earlier floating-point rounding cannot be undone. |
+
+Both parsers accept a sign, surrounding ASCII whitespace and decimal exponents such as `1.5e3`. Trailing fractional zeros do not affect the value. `Scale` counts the fractional places in use and `Precision` counts digits from the first significant digit through the last place in use. The zero value of every type is zero.
+
+## Arithmetic
+
+Arithmetic returns new values. With exact decimal inputs, `Add` and `Sub` give exact results whenever they fit. `Mul` and `Div` truncate toward zero at the type's last decimal place and mark any loss.
 
 ```go
-a := numeric.FromInt(42)
-b, err := numeric.FromString("1.2345")   // or FromBytes
-c := numeric.MustFromString("1.5e3")     // panics on bad input; for constants
-d := numeric.FromFloat64(0.1)            // 0.1: the shortest decimal for the float
-var zero numeric.Numeric                 // the zero value is 0
+a, b := numeric.FromInt(17), numeric.FromInt(5)
+q, r := a.DivRem(b)
+fmt.Println(q, r, a.Div(b))             // 3 2 3.4
+fmt.Println(numeric.FromInt(2).Pow(-2)) // 0.25
+fmt.Println(numeric.Sum(a, b))          // 22
+fmt.Println(numeric.Avg(a, b))          // 11
 ```
 
-`FromString` returns `NaN` together with the error when the text is malformed, so a forgotten error check cannot turn bad input into a valid zero.
+- `DivRem` gives the whole quotient and remainder. `Mod` returns just the remainder. For exact inputs and a nonzero divisor, the remainder stays exact even if the quotient overflows.
+- `Sum` and `Avg` accumulate exact inputs in a wider accumulator. `Avg` divides once, so the average can fit even if the total exceeds the type's range. An empty sum is zero and an empty average is NaN.
+- `Pow` takes an integer exponent. For exact inputs it uses wider internal bounds to determine the power truncated once. If it cannot resolve the last digit at its working precision limit, it returns NaN. See [the implementation](internal/dec36/pow.go).
 
-`FromString` reads everything `String` writes, which includes `NaN`, empty text and the overflow and inexact marks, and none of those is an error. For input that has to be an ordinary number, such as a request field or an on-chain amount, use `Parse`:
+## Rounding
+
+Use `Round` for decimal places, `Quantize` for a multiple of a step and `RoundSignificant` for significant digits.
 
 ```go
-amount, err := numeric.Parse(input)   // error for NaN, "", out of range, or more than 36 decimals
-if errors.Is(err, numeric.ErrNotExact) { ... }
+x := numeric.MustFromString("2.345")
+fmt.Println(x.Round(2, numeric.RoundHalfUp))                        // 2.35
+fmt.Println(x.Round(2, numeric.RoundHalfEven))                      // 2.34
+fmt.Println(numeric.FromInt(1250).Round(-2, numeric.RoundHalfEven)) // 1200
+
+price := numeric.MustFromString("101.37")
+tick := numeric.MustFromString("0.25")
+fmt.Println(price.Quantize(tick, numeric.RoundFloor))         // 101.25
+fmt.Println(price.RoundSignificant(3, numeric.RoundHalfEven)) // 101
 ```
 
-### Arithmetic
+| Mode | Rule | 2.5 | −2.5 | 2.4 |
+|---|---|---:|---:|---:|
+| `RoundTowards` | Toward zero | 2 | −2 | 2 |
+| `RoundAway` | Away from zero | 3 | −3 | 3 |
+| `RoundHalfDown` | Nearest, ties toward zero | 2 | −2 | 2 |
+| `RoundHalfUp` | Nearest, ties away from zero | 3 | −3 | 2 |
+| `RoundHalfEven` | Nearest, ties to even | 2 | −2 | 2 |
+| `RoundCeiling` | Toward positive infinity | 3 | −2 | 3 |
+| `RoundFloor` | Toward negative infinity | 2 | −3 | 2 |
 
-```go
-a.Add(b)    a.Sub(b)    a.Mul(b)    a.Div(b)
-a.Neg()     a.Abs()     a.Mod(b)
-q, r := a.DivRem(b)             // whole quotient and exact remainder
-a.Pow(3)    a.Pow(-2)           // integer powers, the true value truncated once
-numeric.Sum(a, b, c)
-numeric.Avg(a, b, c)
-```
-
-Each operation on exact values returns the true result, truncated toward zero at the last decimal place and marked `~` if anything was dropped. A result with no mark is exactly right.
-
-`Pow` does not multiply repeatedly and let the truncation errors add up. It returns the true power truncated once, which is the same guarantee a single `Mul` gives. `Sum` and `Avg` accumulate the exact total first, so the result does not depend on the order of the values, and an average of values near the top of the range is right even though their sum is out of range.
-
-### Rounding
-
-```go
-n := numeric.MustFromString("2.345")
-
-n.Round(2, numeric.RoundHalfUp)     // 2.35
-n.Round(2, numeric.RoundHalfEven)   // 2.34
-n.Truncate(1)                       // 2.3
-n.Floor()                           // 2
-n.Ceil()                            // 3
-numeric.FromInt(1250).Round(-2, numeric.RoundHalfEven)   // 1200
-
-// Round to a multiple of any step, such as a tick size.
-numeric.MustFromString("101.37").Quantize(numeric.MustFromString("0.25"), numeric.RoundFloor)   // 101.25
-
-// Round to a number of significant digits.
-numeric.MustFromString("123456.789").RoundSignificant(3, numeric.RoundHalfEven)   // 123000
-```
-
-| Mode | Rule | 2.5 | -2.5 | 2.4 |
-|---|---|---|---|---|
-| `RoundTowards` | toward zero (truncate) | 2 | -2 | 2 |
-| `RoundAway` | away from zero | 3 | -3 | 3 |
-| `RoundHalfDown` | nearest; ties toward zero | 2 | -2 | 2 |
-| `RoundHalfUp` | nearest; ties away from zero | 3 | -3 | 2 |
-| `RoundHalfEven` | nearest; ties to the even neighbour (banker's) | 2 | -2 | 2 |
-| `RoundCeiling` | toward +∞ | 3 | -2 | 3 |
-| `RoundFloor` | toward -∞ | 2 | -3 | 2 |
-
-### Settling to the places a currency uses
-
-`Round` brings an amount back to the decimal places it settles in, and `Precision` and `Scale` report what a value holds.
-
-```go
-btc := numeric.MustFromString("0.123456789").Div(numeric.FromInt(7))
-btc.Round(8, numeric.RoundHalfEven)   // 0.01763668: whole satoshis, exact
-
-usd := numeric.MustFromString("1234.5678")
-usd.Round(2, numeric.RoundHalfEven)   // 1234.57: whole cents
-usd.Precision()                       // 8: significant digits
-usd.Scale()                           // 4: decimal places in use
-```
-
-A division that does not come out evenly is marked `~`, truncated. Rounding it gives an exact result, because the answer is certain whatever was cut off. A value that went through a second inexact step, such as `(1/3) * 3`, is marked `~~` and stays marked when rounded, since its digits may be off on either side. `AsExact` removes the mark when the rounded digits are the ones you intend to keep:
-
-```go
-third := numeric.FromInt(1).Div(numeric.FromInt(3))   // ~0.333…
-whole := third.Mul(numeric.FromInt(3))                // ~~0.999…
-whole.Round(8, numeric.RoundHalfEven)                 // ~~1
-whole.Round(8, numeric.RoundHalfEven).AsExact()       // 1
-```
-
-### Comparison
-
-```go
-a.Cmp(b)             // -1, 0 or +1; a total order, safe for sorting
-a.IsEqual(b)         a.IsLessThan(b)        a.IsLessThanEqual(b)
-a.IsGreaterThan(b)   a.IsGreaterEqual(b)
-a.Min(b)             a.Max(b)
-a.Sign()             // -1, 0 or +1
-a.IsZero()   a.IsNegative()   a.IsPositive()   a.IsInteger()
-```
-
-Values are plain comparable structs, so `==` and use as a map key also work. Among exact values `==` and `IsEqual` always agree. They differ for marked values: `1`, `~1` and `~~1` are equal under `IsEqual` and distinct under `==`, and NaN is `==` to itself while `IsEqual` is false.
-
-### Conversion
-
-```go
-n.String()             // "1234.5"
-n.StringFixed(2)       // "1234.50"
-n.Float64()            // nearest float64
-n.Int()                // whole part, saturating
-v, ok := n.Int64()     // whole part and whether it fitted
-```
-
-### The narrower decimal types
-
-`N192` and `N128` have the same methods as `Numeric`. In the parent package their functions carry the type name as a prefix.
-
-```go
-px := numeric.N192MustFromString("101.37")
-total := numeric.N192Sum(px, px)
-
-n := numeric.FromN192(px)   // widen: always exact
-c := n.N192()               // narrow: an overflow if the whole part does not fit
-s := n.N128()               // narrow further: decimals past the 18th are cut off, and the result marked
-```
-
-### Integers
-
-The integer types hold whole numbers too large for 64 bits. A decimal mark has no place in an integer, so each operation returns its result and whether that result is the true one.
-
-```go
-wei := numeric.U256MustFromString("1000000000000000000")   // one token of 18 decimals
-balance, ok := wei.Mul(numeric.U256FromUint64(250))         // 250000000000000000000, true
-
-_, ok = numeric.U256MaxValue().Add(numeric.U256One())       // false: out of range
-q, ok := balance.Div(numeric.U256Zero())                    // 0, false: no panic
-sum := balance.WrappingAdd(wei)                             // modular arithmetic, by name
-```
-
-A decimal converts to and from each integer type. The integer is the decimal's whole part, cut toward zero:
-
-```go
-units, ok := numeric.MustFromString("1234.99").U256()   // 1234, true
-amount := numeric.FromU256(units)                       // 1234
-```
-
-### Banding
-
-`Band` gathers a slice of records into bands of a fixed width and merges the records that share a band. It is what a level-2 price feed needs: many price levels in, one level per band out, with the quantities added together.
-
-```go
-type Level struct{ Price, Qty numeric.Numeric }
-
-tick := numeric.MustFromString("0.1")
-
-// 100.01, 100.04 and 100.10 become one level at 100.10 holding all three quantities.
-asks = numeric.Band(asks[:0], levels, tick, numeric.RoundCeiling,
-    func(l *Level) *numeric.Numeric { return &l.Price },            // which field is the price
-    func(band, l *Level) { band.Qty = band.Qty.Add(l.Qty) })       // how to add a level to its band
-```
-
-- **The band** of a record is its price rounded to a multiple of the step, in the direction the rounding mode gives. Round asks up (`RoundCeiling`) and bids down (`RoundFloor`) and the banded book never shows a tighter spread than the real one.
-- **The result has the same type as the input.** The first record met in a band is copied with its price replaced by the band; your merge function is called for each later record in that band. It can total, count or keep a maximum, over as many fields as the record has.
-- **No allocation** when the destination has room, and `items[:0]` may be the destination, which bands in place.
-- **Any input order works** and each band appears once. A side of an order book, sorted either way, comes out sorted the same way in a single pass; unsorted input costs a search per record.
-- **Nothing is dropped.** Records whose price is NaN, and all of them if the step is zero, are gathered in one NaN band. A price that has overflowed is banded as `Quantize` bands it: with the other overflows of its sign, or in the NaN band where rounding to the step could bring it back into range.
-
-`BandFunc` takes a function in place of the step, for bands that are not all the same width: a table of thresholds, or a percentage of a reference price. Each decimal package has both.
-
----
+`Truncate` rounds toward zero. `Floor` and `Ceil` round to integers. Round at the point your application requires. With half-up rounding, `1.249` rounds directly to `1.2` at one place. Rounding first to `1.25` and then to one place gives `1.3`.
 
 ## Inexact results, overflow and NaN
 
-Fixed precision means some results cannot be held. A decimal value that could not hold its true result carries a mark. **A result with no mark is exactly right**, and each mark states how much less than that is known.
+`String` includes a prefix when a calculation loses information. Check `IsExact()` before accepting a result that must be exact. For a rounded result, exactness refers to the **rounded amount**.
 
-| State | Written | Meaning | Test |
-|---|---|---|---|
-| Exact | `1.23` | the true result | `IsExact()` |
-| Truncated | `~1.23` | the true result, cut short at the last decimal place: the true value lies strictly between this one and the next one further from zero | `IsTruncated()` |
-| Approximate | `~~1.23` | computed from a value that was itself not exact; close to the true result, with no bound on how close or on which side | `IsApproximate()` |
-| Overflow | `<999…` | the magnitude is at or beyond the limit of the range; the digits carry no further information | `HasOverflow()` |
-| NaN | `NaN` | nothing is known about the result, as for `x / 0` | `IsNaN()` |
-
-The last decimal place is the 36th for `n256` and `n192` and the 18th for `n128`. `HasUnderflow()` is true for both kinds of inexact value. `IsUnderOverNaN()` tests for every mark at once, which is the usual check before storing a result.
+| Example text | Test | Meaning |
+|---|---|---|
+| `1.23` | `IsExact()` | The value has no marks. |
+| `~1.23` | `IsTruncated()` | Nonzero digits were discarded toward zero. The [error bound](#proof-and-limits) depends on the scale at which the loss occurred. |
+| `~~1.23` | `IsApproximate()` | The stored digits carry no guaranteed error bound or direction. |
+| `<999…` or `-<999…` | `HasOverflow()` | The magnitude reached the type's limit. The printed digits are a placeholder. A leading `~` means the overflow itself is uncertain. |
+| `NaN` | `IsNaN()` | The result is undefined or unknown, for example after division by zero. |
 
 ```go
 one, three := numeric.FromInt(1), numeric.FromInt(3)
 third := one.Div(three)
-third                                   // ~0.333333333333333333333333333333333333
-third.IsTruncated()                     // true
-third.Round(4, numeric.RoundHalfUp)     // 0.3333, exact: a third rounds to that whatever was cut off
-
-one.Sub(third)                          // ~0.666666666666666666666666666666666666, still the true value cut short
-one.Sub(third).Round(2, numeric.RoundHalfUp) // 0.67, exact
+fmt.Println(third.IsTruncated())                          // true
+fmt.Println(third.Round(4, numeric.RoundHalfUp))          // 0.3333
+fmt.Println(one.Sub(third).Round(2, numeric.RoundHalfUp)) // 0.67
 
 whole := third.Mul(three)
-whole                                   // ~~0.999999999999999999999999999999999999, only close to 1
-whole.Round(2, numeric.RoundHalfUp)     // ~~1: rounded, and still not certain
-whole.Round(2, numeric.RoundHalfUp).AsExact() // 1: the mark removed
-
-big := numeric.MustFromString("1e20")
-big.Mul(big)                            // <999999999999999999999999999999999999.999999999999999999999999999999999999
-big.Mul(big).HasOverflow()              // true
+fmt.Println(whole.Round(2, numeric.RoundHalfUp)) // ~~1
 ```
 
-A value that is not exact makes what is computed from it approximate, because errors add up along a chain like any rounding error. The exceptions are the cases where more can be shown:
+A single truncation can leave enough information to round with certainty. Further arithmetic can lose that certainty. Rounding an approximate value keeps it approximate. `AsExact()` explicitly accepts the stored digits and clears a finite value's inexact mark. It cannot restore lost digits or repair an overflow or NaN.
 
-- The result does not depend on what was lost, and is exact: an exact zero times a truncated value, an exact zero divided by a truncated value whose digits are not zero, and a truncated value to the power zero.
-- Nothing certain comes of a value that claims nothing. An approximate value, or an overflow written `~<`, may truly be any number or, where it came of dividing by such a value, no number at all. So `0 * ~~x` is `~~0` and `(~~x).Pow(0)` is `~~1`. Only `AsExact` takes the mark off.
-- A truncated value stays truncated when it is negated, has an exact value added to or taken from it, is multiplied by exactly `1` or `-1`, or is divided by an exact whole number; and in a `Sum` or `Avg` where every other value is exact. The result is then still the true value cut short. Where an exact value outweighs it from the other side of zero, that is one unit in the last place less than subtracting the digits would give, as `1 - 1/3` shows above.
-- Rounding a truncated value gives an exact result, below.
+`HasUnderflow()` reports either inexact mark, including an uncertain overflow. `IsUnderOverNaN()` is the inverse of `IsExact()`. A positive overflow plus one is still an overflow. Subtracting one could bring it back into range, so the result is NaN. See the [package documentation](https://pkg.go.dev/github.com/nehemming/numeric) for propagation rules.
 
-`AsExact()` removes the mark. Use it when the digits of an approximate value are good enough for the purpose. The strict readers and writers (`Parse`, the database adapters and the protocol buffer `Decimal`) refuse marked values until you do.
+### Comparison
 
-Rules for special values:
+`Cmp` orders stored values for sorting, with NaN first and signed overflows outside the finite range. `IsEqual` and the ordering predicates return false if either operand is NaN. They ignore inexact marks, so `1`, `~1` and `~~1` compare equal. Go's `==` and map keys compare the entire representation, including marks.
 
-- NaN is contagious. Any operation with a NaN operand gives NaN.
-- An overflow stands for some unknown value at or beyond the limit of the range. An operation on one gives an overflow when every value the result could have is still out of range (`overflow + 1`, `overflow * 2`, `overflow / 0.5`, `overflow.Round(2, mode)`) and NaN when some are not (`overflow - 1`, `overflow - overflow`, `1 / overflow`, `overflow * 0.5`, `overflow / 2`).
-- Rounding gives an exact result wherever the answer is certain, and rounding twice is the same as rounding once. It is certain for an exact value and for a truncated one, which is rounded as its stored digits and a little more, away from zero: `Ceil` of `~2` is `3`, and `~2.5` rounds to `3` in every half mode. The one case that cannot be settled is a half mode when the lost digits decide whether the value reaches a half-way point: `Round` at the last place the type holds, and `Quantize` by a step that is an odd number of units in the last place when the value sits just below the middle. The answer is then one of two; the stored digits are rounded and the result is marked approximate. So rounding never returns a truncated value: the result is exact, or it is `~~`. More places than the type holds are taken as all of them.
-- Rounding an approximate value is never certain, because its true value may be on either side of its digits. The digits are rounded as they stand and the result is still approximate: `~~2.567` rounds to `~~2.57`. A multiple of a step that is not exact is approximate too.
-- An overflow written `~<` was reached through a value that was not exact, and is a judgement on that value's digits. One without the `~` is certain.
-- `Min` and `Max` choose on the digits. Against a value that claims nothing (`~~x` or `~<`) the other may truly lie on either side, so the result is the one the digits give, marked approximate. `DivRem` and `Mod` by such a value are approximate for the same reason.
-- Comparisons use the stored value and ignore the inexact marks, so `~1` and `~~1` equal `1`. A positive overflow is above every finite value, a negative one below.
-- `Cmp` is a total order: NaN sorts first and equals itself. The `Is…` predicates are all false when either side is NaN.
-- An exact zero has no sign. An inexact zero keeps the sign of what was lost (`~-0`) where that is known, and is still equal to zero.
-
-### Text form
-
-| Input | Reads as | Notes |
-|---|---|---|
-| `"1.50"` | `1.5` | trailing zeros are not kept |
-| `"+1.23"`, `" 1.23 "` | `1.23` | a plus sign and surrounding spaces are accepted |
-| `"1.5e3"`, `".5"`, `"5."` | `1500`, `0.5`, `5` | |
-| `"1e-37"` | `~0` | too small: inexact |
-| `"-1e-37"` | `~-0` | |
-| `"1e36"` | `<999999999999999999999999999999999999.999999999999999999999999999999999999` | too large: an overflow. `"1e18"` is the first such for `n192` and `n128` |
-| `"~1.23"`, `"~~1.23"` | `~1.23`, `~~1.23` | the markers round-trip |
-| `"~~~1.23"` | error | at most two `~` |
-| `"<1"`, `"-<1"`, `"~-<1"` | overflow | the digits after `<` are not read as a value |
-| the text of an `n192` overflow, read as an `n256` | `NaN` | beyond the range of the narrower type is not known to be beyond that of the wider |
-| `"NaN"`, `""`, `"  "` | `NaN` | no error from `FromString`; an error from `Parse` |
-| `"1,000"`, `"1_000"`, `"0x10"`, `"1-2"`, `"+"`, `"Inf"` | error | returns `NaN` and an error wrapping `ErrParseFormatNumeric` |
-
-Text written by `String`, `AppendText` and the marshalers always reads back as the identical value. `StringFixed` and the `fmt` verbs are for display and leave the `~` marks out.
-
----
-
-## Memory layout
-
-Every type is a plain struct of fixed size with no pointers, so a slice of them is one block of memory that the garbage collector does not scan.
-
-| Type | In memory |
-|---|---|
-| `n256` | on amd64 and arm64, four 64-bit words, each holding 18 decimal digits as a number below 10<sup>18</sup>, with the flags in the top two bits of the first three; elsewhere, eight 32-bit limbs of nine digits each |
-| `n192` | the same with three words, or six limbs |
-| `n128` | two 64-bit words on every platform: the whole part and the 18 decimals, each below 10<sup>18</sup>, with the flags above bit 60 |
-| `u128`, `u256` | two or four 64-bit words of plain binary, most significant first |
-| `i128`, `i256` | the same words, read in two's complement |
-
-The README of each package gives the layout bit by bit: [`n256`](n256/README.md#memory-layout), [`n192`](n192/README.md#memory-layout), [`n128`](n128/README.md#memory-layout), [`i128`](i128/README.md#memory-layout), [`u128`](u128/README.md#memory-layout), [`i256`](i256/README.md#memory-layout), [`u256`](u256/README.md#memory-layout). Tests read each type through `unsafe` and hold it to what its README states.
-
-The bytes in memory follow the byte order of the machine. The binary encoding of each type does not: it is the same on every platform.
-
----
-
-## Formatting
-
-Every type implements `fmt.Formatter`. For the decimal types:
-
-| Verb | Output | Example for `123.45` |
-|---|---|---|
-| `%v`, `%s` | canonical text, as `String` | `123.45` |
-| `%#v` | Go-style | `n256.Numeric(123.45)` |
-| `%q` | quoted text | `"123.45"` |
-| `%d` | whole part, truncated, exact | `123` |
-| `%f`, `%.2f` | exact decimal with the given precision (default 6), ties away from zero | `123.450000`, `123.45` |
-| `%e`, `%g` | the nearest `float64`, formatted as `fmt` would | `1.234500e+02`, `123.45` |
-| other | the usual notice | `%!x(n256.Numeric=123.45)` |
-
-Under `%d`, `%f`, `%e` and `%g`, width and the `-`, `+`, space and `0` flags work as they do for the built-in numbers; `%v`, `%s` and `%q` honour width and `-`. `%d` and `%f` never go through a float, so `fmt.Sprintf("%.2f", n)` is safe for money. Under the numeric verbs NaN prints as `NaN`, an overflow as `+Inf` or `-Inf`, and the `~` mark is not shown. Three details differ from `float64`: NaN never takes a sign or a space, an overflow always shows its sign, and a negative value that rounds to zero prints as zero with no minus (`%.2f` of `-0.004` is `0.00`).
-
-The integer types take `%v`, `%s`, `%d`, `%x`, `%X` and `%q` with width and the usual flags.
-
-To format without allocating, use `AppendText` or `AppendFixed` with your own buffer, or pass a pointer to `fmt`:
+### Conversions
 
 ```go
-buf = n.AppendFixed(buf[:0], 2)
-fmt.Fprintf(w, "%.2f", &n)
+price := numeric.N192MustFromString("101.37")
+wide := numeric.FromN192(price)
+fmt.Println(wide.N128()) // 101.37
+
+fine := numeric.MustFromString("0.1234567890123456789")
+fmt.Println(fine.N128()) // ~0.123456789012345678
+
+units, ok := numeric.MustFromString("1234.99").U256()
+fmt.Println(units, ok) // 1234 true
 ```
 
----
+- Widening preserves exact inputs. Narrowing truncates excess fractional digits toward zero and marks any loss. An out-of-range result is an overflow.
+- **Widen before losing digits.** If a conversion adds decimal places, a truncated value (`~`) becomes approximate (`~~`). For example, N128 stores one third as `~0.333333333333333333`. Converting it to N256 gives `~~0.333333333333333333`. Rounding that value cannot restore the missing digits. If the scale stays the same, as in N192 → N256, the truncation bound still applies.
+- An overflow becomes NaN if the destination has more whole digits, because its actual magnitude is unknown. With the same or fewer whole digits it stays an overflow.
+- Text and JSON carry the digits and marks without a source width. Read marked text at its original width, then use a typed conversion.
+- `Int64`, `I128`, `U128`, `I256` and `U256` take the whole part toward zero. Check `IsExact()` and `IsInteger()` first if you require a lossless conversion, then check `ok` for range. In the other direction, `numeric.FromU256` and its counterparts can overflow the decimal type.
 
-## JSON, text, binary, SQL and protocol buffers
+## Checked integers
 
 ```go
-type Order struct {
-    Price numeric.Numeric `json:"price"`
-    Qty   numeric.Numeric `json:"qty"`
+unit := numeric.U256MustFromString("1000000000000000000")
+balance, ok := unit.Mul(numeric.U256FromUint64(250))
+fmt.Println(balance, ok) // 250000000000000000000 true
+
+sum, ok := numeric.U256MaxValue().Add(numeric.U256One())
+fmt.Println(sum, ok) // 0 false
+```
+
+Check `ok` before using the result. `Add`, `Sub`, `Mul`, `Neg` and `Pow` return the low bits on overflow and set `ok` to false. `Sum` reports any overflow in the running total. Use `WrappingAdd`, `WrappingSub`, `WrappingMul` or `WrappingNeg` for deliberate modular arithmetic.
+
+`Div` truncates toward zero. `Div`, `Mod` and `DivRem` return zero results and `false` on division by zero. For signed integers, dividing the minimum value by −1 also overflows the quotient.
+
+## Banding
+
+`Band` groups records by price and calls your merge function for each additional record in a group. For an order book, round asks up and bids down to avoid narrowing the displayed spread.
+
+```go
+type Level struct{ Price, Qty numeric.Numeric }
+
+levels := []Level{
+    {numeric.MustFromString("100.01"), numeric.FromInt(5)},
+    {numeric.MustFromString("100.04"), numeric.FromInt(7)},
+    {numeric.MustFromString("100.10"), numeric.FromInt(2)},
 }
-// {"price":"42.42","qty":"3"}
+tick := numeric.MustFromString("0.10")
+asks := numeric.Band(levels[:0], levels, tick, numeric.RoundCeiling,
+    func(l *Level) *numeric.Numeric { return &l.Price },
+    func(band, l *Level) { band.Qty = band.Qty.Add(l.Qty) })
+fmt.Println(asks[0].Price.StringFixed(2), asks[0].Qty) // 100.10 14
 ```
 
-- **JSON**: values are written as strings so that no consumer can lose digits by reading them as floats. A bare JSON number is also accepted on input, and `null` leaves the field unchanged. For the decimal types, both `encoding/json` and `encoding/json/v2` write through `MarshalJSONTo`, straight into the encoder's buffer: writing to a `jsontext.Encoder` with `json.MarshalEncode` allocates nothing, and `json.Marshal` allocates only the document it returns. Reading allocates nothing in either package. Decimal input is read as `FromString` reads it, so check `IsUnderOverNaN()` on a decoded value that must be an ordinary number.
-- **Text**: `MarshalText`, `UnmarshalText` and `AppendText`.
-- **Binary**: `MarshalBinary`, `UnmarshalBinary` and `AppendBinary` give a fixed form the size of the type. Decoding checks the length and every field, and never panics on corrupt input.
-- **SQL**: [`encoding/nsql`](encoding/nsql) has a `database/sql` adapter package for each type, for `NUMERIC`, `DECIMAL` and text columns, with and without `NULL`. The nullable adapters hold a `Valid` flag beside the number and no pointer. The adapters for numeric columns refuse to write a decimal that is NaN, overflowed or inexact, and `OrNull()` stores such a value as `NULL` where that is what the column should hold.
-- **Protocol buffers**: [`encoding/nproto`](encoding/nproto) is a module of its own, so the core stays free of dependencies. It has a binary message for each type, which loses nothing, and conversions to and from Google's `google.type.Decimal`, which any language can read.
+`levels[:0]` reuses and overwrites the input. Use a separate destination to keep it. Sorted input takes one pass. Unsorted input requires searches and may move records. NaN prices share a NaN band, as do all prices for a zero step. Use [`BandFunc`](n256/band.go) for custom thresholds.
+
+## Formatting and storage
+
+| Need | API and behaviour |
+|---|---|
+| Round-trip text | `String`, `AppendText` and `MarshalText` preserve decimal marks. Use `%v` or `%s` to see them. |
+| Decimal display | `StringFixed(2)`, `AppendFixed(buf, 2)` and `%.2f` round ties away from zero and omit inexact marks. `%d` truncates to the whole part. `%e` and `%g` use `float64`. |
+| JSON | All nine types write strings such as `{"price":"42.42","qty":"3"}` and accept bare numbers. Decimal decoding accepts marks. JSON `null` leaves an existing decimal unchanged. |
+| Binary storage | `MarshalBinary` and `AppendBinary` write a portable, fixed-size encoding. `UnmarshalBinary` validates the input. The package READMEs describe each memory layout and wire format. |
+| SQL | [`encoding/nsql`](encoding/nsql/README.md) provides `database/sql` adapters for numeric and text columns, including nullable values. |
+| Protocol buffers | [`encoding/nproto`](encoding/nproto/README.md) supports N128, N192, N256 and the four integers in a separate module. Its binary messages preserve marks at the same width. Its `google.type.Decimal` adapters require exact values. |
+
+## Proof and limits
+
+### Which values fit?
+
+Let `w` be the number of whole digits and `p` the number of fractional places. Set `S = 10^p` and `h = 1/S`. The `w + p` digits form an integer coefficient. With the sign included, call it `k`. The representable values are precisely
+
+```text
+x = k / S,    k an integer,    |k| ≤ 10^(w+p) − 1.
+```
+
+Dividing the largest coefficient by `S` gives `10^w − h`. The sign is stored separately, so the negative endpoint is its opposite. One step beyond either endpoint has magnitude `10^w` and overflows.
+
+Suppose a currency or token has `d` decimal places, with `0 ≤ d ≤ p`. A count of `m` minor units represents `m / 10^d` major units. Its coefficient `m × 10^(p−d)` is an integer. Applying the coefficient limit above gives `|m| × 10^(p−d) < 10^(w+p)`. Dividing both sides by `10^(p−d)` proves the amount fits exactly **if and only if** `|m| < 10^(w+d)`.
+
+### When is arithmetic exact?
+
+For exact inputs `a/S` and `b/S` of the same type, multiply the mathematical result by `S` to obtain its coefficient. An in-range result is exact if and only if the coefficient is an integer.
+
+| Operation | Coefficient before truncation | When the coefficient is integral |
+|---|---|---|
+| Addition or subtraction | `a + b` or `a − b` | Always |
+| Multiplication | `ab / S` | `S` divides `ab` |
+| Division, `b ≠ 0` | `aS / b` | `b` divides `aS` |
+
+**Exact products in a wider type.** If the input coefficients are `a` and `b`, the product is `ab / 10^(2p)`. Since both magnitudes are below `10^w`, their product has magnitude below `10^(2w)`. A type with at least `2w` whole digits and `2p` fractional places therefore represents every such product exactly.
+
+| Two exact inputs | Whole digits sufficient | Fractional places sufficient | Smallest guaranteed product type |
+|---|---:|---:|---|
+| N128 | 36 | 36 | N256 |
+| N192 | 36 | 72 | N384 |
+| N256 | 72 | 72 | N512 |
+
+Widen both inputs before multiplying. The same argument works for negative values and zero.
 
 ```go
-import "github.com/nehemming/numeric/encoding/nsql/sqln128"
-
-var price sqln128.NumericVal
-err := row.Scan(&price)
-
-_, err = db.Exec(q, sqln128.NumericVal{Numeric: a.Div(b)}.OrNull())   // NULL if the result is not a plain number
+x := numeric.N128MustFromString("1e-18")
+y := numeric.FromN128(x)
+fmt.Println(x.Mul(x)) // ~0
+fmt.Println(y.Mul(y)) // 0.000000000000000000000000000000000001
 ```
 
-```go
-level := &pb.Level{Price: nproto.NewN256(price)}
-level.Quote, err = nproto.NewDecimalN256(quote) // error if quote is not an exact number
+Division has a different constraint. No power of ten is divisible by three, so every decimal type here must truncate `1/3`.
 
-price, err := level.GetPrice().AsN256()
-quote, err := nproto.FromDecimalN256(level.GetQuote())
+### How much can truncation lose?
+
+Let `z` be the product or quotient of two exact operands, with a nonzero divisor for division. Assume `|z| < 10^w`. Truncation toward zero stores `t = sign(z) × floor(|z|S) / S`. The first line follows from the definition of the floor function. Dividing by `S` gives the second because truncation preserves the sign or gives zero.
+
+```text
+0 ≤ |z|S − floor(|z|S) < 1
+0 ≤ |z − t| < h.
 ```
 
----
+The lower bound is strict when digits were lost. Then `z` lies strictly between `t` and the next step away from zero. The sign survives even for `~0` and `~-0`.
 
-## Performance
+Rounding to `r < p` decimal places uses a step of `10^(p−r) × h`, an even multiple of `h`. Both the step boundaries and their midpoints are multiples of `h`, so no rounding boundary falls inside that open interval. All possible values round the same way. The rounded result can still overflow.
 
-Measured with Go 1.27 on an Apple M4 Pro (`darwin/arm64`). Times are nanoseconds per operation. A blank cell was not measured for that type.
-
-**Nothing in these tables allocates except where a count is given.** The operations that allocate are the ones that must return a new string or byte slice (`String`, `StringFixed`, `MarshalText`, `MarshalJSON`, `MarshalBinary`), at one allocation each, and each has an `Append` form that allocates nothing.
-
-### At a glance
-
-The core operations on all seven types, side by side. None of them allocates.
-
-| Operation | `n256` | `n192` | `n128` | `u128` | `i128` | `u256` | `i256` |
-|---|--:|--:|--:|--:|--:|--:|--:|
-| `Add` | 2.18 | 1.85 | 2.34 | 1.57 | 1.57 | 1.58 | 1.64 |
-| `Sub` | 2.78 | 2.29 | 2.72 | 1.57 | 1.56 | 1.57 | 1.63 |
-| `Mul` | 6.97 | 4.74 | 4.97 | 1.56 | 2.38 | 1.63 | 3.70 |
-| `Div` | 23.3 | 22.9 | 22.5 | 3.88 | 5.95 | 15.9 | 19.5 |
-| `Cmp` | 1.73 | 1.72 | 1.85 | 1.56 | 1.56 | 1.63 | 1.69 |
-| `FromString` | 27.6 | 27.2 | 28.8 | 23.5 | 24.4 | 26.0 | 27.2 |
-| `AppendText` | 18.2 | 18.0 | 18.2 | 29.5 | 30.8 | 34.2 | 35.8 |
-
-The integer `Div` is a 97-bit value by a one-word divisor, and the integer text is 30 digits. The sections below give every operation measured.
-
-### Decimal types
-
-| Operation | `n256` | `n192` | `n128` | Allocations |
-|---|--:|--:|--:|--:|
-| `Add` | 2.18 | 1.85 | 2.34 | 0 |
-| `Sub` | 2.78 | 2.29 | 2.72 | 0 |
-| `Mul` | 6.97 | 4.74 | 4.97 | 0 |
-| `Mul`, every limb of both operands non-zero | 10.6 | 8.02 |  | 0 |
-| `Div` | 23.3 | 22.9 | 22.5 | 0 |
-| `Div` by a whole number | 14.4 | 14.5 |  | 0 |
-| `Div` by a divisor of more than 18 significant digits | 159 | 128 |  | 0 |
-| `DivRem` | 20.4 | 20.7 |  | 0 |
-| `Mod` |  | 20.4 |  | 0 |
-| `Round` | 5.45 | 5.55 | 6.1 | 0 |
-| `Quantize` | 30.9 | 31.2 |  | 0 |
-| `Pow(2)` | 7.78 | 5.33 |  | 0 |
-| `Pow`, 1.05 to the 10th | 60.9 | 51.6 |  | 0 |
-| `Pow`, 1.0001 to the 365th | 983 | 1,019 |  | 0 |
-| `Cmp` | 1.73 | 1.72 | 1.85 | 0 |
-| `IsEqual` |  | 1.69 |  | 0 |
-| `Neg` |  | 1.59 |  | 0 |
-| `Sum` of four | 11.5 | 10.4 |  | 0 |
-| `Avg` of four | 46.9 | 42.3 |  | 0 |
-| `FromString` | 27.6 | 27.2 | 28.8 | 0 |
-| `FromInt` |  | 1.68 |  | 0 |
-| `FromFloat64` |  | 47.4 |  | 0 |
-| `Float64` | 2.70 | 2.68 |  | 0 |
-| `Int` |  | 1.69 |  | 0 |
-| narrow or widen between `n256` and `n192` | 1.71 | 1.71 |  | 0 |
-| `AppendText` | 18.2 | 18.0 | 18.2 | 0 |
-| `AppendFixed` |  | 25.5 |  | 0 |
-| `String` | 25.4 | 25.5 |  | 1 |
-| `MarshalJSON` | 27.0 | 26.9 |  | 1 |
-| `MarshalJSONTo`, to a `jsontext.Encoder` | 32.0 | 32.5 |  | 0 |
-| `UnmarshalJSON` |  | 31.6 |  | 0 |
-| `AppendBinary` |  | 4.33 |  | 0 |
-| `UnmarshalBinary` |  | 8.59 |  | 0 |
-| `fmt` with `%.2f` | 73.7 | 71.4 |  | 0 |
-
-`Band` takes 11 ns per record on a sorted book of 1,000 levels and 75 ns per record when the same levels arrive in random order, with no allocations.
-
-`n128` runs each operation on the 36-decimal layout of `n192` and cuts the result at the 18th place, so it is a little slower than `n192` per operation and half the size of `n256`. Its gain is memory: twice as many values per cache line.
-
-On amd64 and arm64 a decimal is held in 64-bit words and passed in registers, and these figures are for that storage. On other platforms, or with the build tag `numeric_portable`, `n256` and `n192` run on 32-bit limbs: about twice the time for add, subtract and `Sum`, 1.2 to 1.7 times for multiply, divide and compare, and the same for parsing and text.
-
-### Integer types
-
-| Operation | `u128` | `i128` | `u256` | `i256` | Allocations |
-|---|--:|--:|--:|--:|--:|
-| `Add` | 1.57 | 1.57 | 1.58 | 1.64 | 0 |
-| `Sub` | 1.57 | 1.56 | 1.57 | 1.63 | 0 |
-| `Mul`, two values of one word each | 1.56 | 2.38 | 1.63 | 3.70 | 0 |
-| `Div`, 97-bit value by a one-word divisor | 3.88 | 5.95 | 15.9 | 19.5 | 0 |
-| `Div`, 97-bit value by a two-word divisor | 13.1 | 15.3 | 16.6 | 21.8 | 0 |
-| `Cmp` | 1.56 | 1.56 | 1.63 | 1.69 | 0 |
-| `FromString`, 30 digits | 23.5 | 24.4 | 26.0 | 27.2 | 0 |
-| `AppendText`, 30 digits | 29.5 | 30.8 | 34.2 | 35.8 | 0 |
-| `AppendBinary` | 1.59 | 1.62 | 2.03 | 2.10 | 0 |
-
-### Compared with float64 and shopspring/decimal
-
-In short: **`numeric` is slower than `float64` and faster than shopspring/decimal.**
-
-- **`float64`** is the fastest of the three. It adds in under a nanosecond, against about two for `numeric`. It is binary floating point, so it cannot hold most decimal fractions exactly: it rounds 1.005 to 1.00. Use it where speed matters more than exact decimal results.
-- **shopspring/decimal** is arbitrary precision. It holds any number of digits and any scale, which this module does not, and pays for that with heap allocation on each operation. Use it where the precision is not known in advance.
-- **`numeric`** has fixed precision and no allocation. On the operations below it is between 1.3 and 67 times faster than shopspring/decimal, and it is exact within its range.
-
-The table has the same operation on the same inputs. Shopspring's default division gives 16 decimal places; `div36` asks it for the 36 that `n256` always produces. The `numeric` columns allocate nothing except where a count is given.
-
-| Operation | Inputs | shopspring ns | shopspring allocs | `n256` ns | `n192` ns | `n256` against shopspring |
-|---|---|--:|--:|--:|--:|--:|
-| add | `123.456`, `-654.321` | 18.2 | 2 | 2.97 | 2.57 | 6.1 times faster |
-| add | `123456789012345.123456789012345678`, `0.000000987654321987654321` | 87.5 | 7 | 2.35 | 2.23 | 37.2 times faster |
-| sub | `123.456`, `-654.321` | 20.2 | 2 | 2.37 | 2.23 | 8.6 times faster |
-| sub | `123456789012345.123456789012345678`, `0.000000987654321987654321` | 86.4 | 7 | 2.97 | 3.39 | 29.1 times faster |
-| mul | `123.456`, `-654.321` | 20.3 | 2 | 7.33 | 4.97 | 2.8 times faster |
-| mul | `123456789012345.123456789012345678`, `0.000000987654321987654321` | 21.5 | 2 | 10.9 | 8.40 | 2.0 times faster |
-| div | `123.456`, `-654.321` | 131 | 12 | 22.4 | 24.5 | 5.8 times faster |
-| div | `123456789012345.123456789012345678`, `0.000000987654321987654321` | 176 | 13 | 134 | 130 | 1.3 times faster |
-| div36 | `123.456`, `-654.321` | 155 | 12 | 22.4 | 24.5 | 6.9 times faster |
-| div36 | `123456789012345.123456789012345678`, `0.000000987654321987654321` | 196 | 13 | 134 | 130 | 1.5 times faster |
-| parse | `123.456` | 52.0 | 3 | 19.5 | 20.4 | 2.7 times faster |
-| parse | `123456789012345.123456789012345678` | 232 | 5 | 68.8 | 69.3 | 3.4 times faster |
-| String | `123.456` | 58.1 | 4 | 26.8 (1 alloc) | 26.4 (1 alloc) | 2.2 times faster |
-| String | `123456789012345.123456789012345678` | 103 | 5 | 28.2 (1 alloc) | 28.4 (1 alloc) | 3.7 times faster |
-| StringFixed(2) | `12345.6789` | 117 | 10 | 32.4 (1 alloc) |  | 3.6 times faster |
-| round, banker's, 2 places | `123456789012345.123456789012345678` | 297 | 21 | 5.27 | 5.68 | 56.4 times faster |
-| compare | `12345.6789`, `987.654` | 38.5 | 4 | 1.73 |  | 22.2 times faster |
-| mod | `12345.6789`, `987.654` | 57.0 | 7 | 20.1 |  | 2.8 times faster |
-| square | `123.456` | 47.1 | 6 | 7.83 |  | 6.0 times faster |
-| multiply, chain of 8 | `1.000001` | 101 | 7 | 11.6 |  | 8.7 times faster |
-| sum of 8 | mixed | 494 | 44 | 23.2 |  | 21.2 times faster |
-| mean of 4 | mixed | 238 | 20 | 47.3 | 44.3 | 5.0 times faster |
-| power | `1.05` to the 10th | 105 | 12 | 61.4 | 52.5 | 1.7 times faster |
-| power | `1.05` to the -10th | 320 | 26 | 147 | 131 | 2.2 times faster |
-| power | `1.0001` to the 365th | 1,320 | 30 | 955 | 1000 | 1.4 times faster |
-| power | `1.000137` to the 3650th | 83,037 | 34 | 1,247 | 1,288 | 66.6 times faster |
-| to float64 | `12345.6789` | 133 | 11 | 2.56 |  | 51.8 times faster |
-| to float64 | 36 decimal places | 321 | 19 | 87.9 |  | 3.7 times faster |
-| from float64 | `12345.6789` | 263 | 2 | 46.7 |  | 5.6 times faster |
-| from int64 |  | 9.32 | 2 | 1.60 |  | 5.8 times faster |
-| JSON marshal, struct of two |  | 294 | 11 | 158 (1 alloc) |  | 1.9 times faster |
-| JSON unmarshal, struct of two |  | 273 | 10 | 201 |  | 1.4 times faster |
-
-The [`checks`](checks) module has a three-way comparison (`go run ./cmd/compare`) that measures the error of each answer as well as its time, for `float64`, shopspring/decimal and `numeric` on twelve calculations.
-
-Run the benchmarks yourself:
-
-```bash
-go test -run '^$' -bench . -benchmem ./...
-```
-
-```bash
-cd checks && go test -run '^$' -bench . -benchmem
-```
-
----
+At the last place, the midpoint can lie inside the interval. A nearest rounding mode then returns an approximate result. The same ambiguity can arise with `Quantize` when the step is an odd multiple of `h`. The bound applies to the step at which the loss occurred. A missing tail smaller than 10<sup>−18</sup> can span nearly 10<sup>18</sup> steps of size 10<sup>−36</sup>. This is why [widening a truncated value to more decimal places](#conversions) gives `~~`, which carries no one-step guarantee.
 
 ## How it is tested
 
-- Every arithmetic and rounding operation, `Pow`, `Sum` and `Avg` included, is compared with `math/big` on generated values biased toward the cases that break multi-limb arithmetic.
-- The rules for overflow and NaN are checked against what they mean: every operand is given the set of true values it could stand for, the operation is carried out on the sets, and the answer must be an overflow exactly when every possible result is out of range.
-- The [`checks`](checks) module compares the operations shopspring/decimal also has with its results, exactly.
-- The laws of arithmetic are checked between the operations themselves, with no oracle to be wrong: a product divided by one factor gives the other, a quotient and remainder rebuild the dividend, and so on. `n256` and `n192`, whose multiply and divide are separate code, must agree on every operation.
-- Fuzz targets cover parsing, arithmetic, rounding, powers, binary decoding and JSON.
-- Allocation tests fail the build if any operation starts to allocate.
-- Mutation testing of every source file checked that the tests notice a deliberate bug. The changes the tests did not notice were given to independent reviewers to break; those that could change a result are now caught, and for the rest no input was found that tells them from the original.
-- What the marks claim is checked against exact rational arithmetic. Each operand is given the true values its mark allows, every operation is carried out on them with `math/big`, and a result must be unmarked only if all of them give exactly that value, and marked `~` only if all of them lie in the interval that mark means. A second test carries those true values through chains of several operations. Twelve deliberate weakenings of the rules each fail one or both.
-- A value is stored in one of two ways: as 64-bit words on amd64 and arm64, with the common operations done on the words in registers, and as 32-bit limbs everywhere else. The word paths are held bit for bit to the general routines on every kind of operand, and the whole suite runs on both forms: `go test -tags numeric_portable ./...` selects the limbs on any machine.
-- The suite passes on 32-bit and big-endian processors under emulation, on x86-64 under emulation, and CI runs it on Go 1.27.0, the oldest version supported.
-- Every code sample on this page is run by a test that checks the value shown.
-- `golangci-lint run ./...` reports nothing under the 60 linters in [`.golangci.yml`](.golangci.yml), which cover correctness, Go idiom, security, comments and test hygiene. Every exported name is documented and the main entry points have runnable examples.
+The argument above establishes properties of the fixed-point model. The tests check the Go implementation on generated inputs and specific boundary cases.
 
-- The 16-byte decimal is checked against exact rational arithmetic on its own: every operation, rounding at its last place, and the claim each mark makes.
-- The integer types share one test suite, run unchanged on all four against `math/big`: arithmetic, the wrapped result and the range flag of each operation, text, binary, JSON and `fmt`.
-- Conversions between every decimal type and every integer type, and between integer widths, are checked against `math/big` in both directions.
-- Each package has a runnable example for every function and method, which `go test` checks.
+- [Decimal arithmetic](internal/dec36/oracle_test.go) for N192 and N256, [N128](n128/oracle_test.go) and [N384 and N512](wide_test.go) use `math/big` references. [Mark tests](internal/dec36/marks_test.go) sample possible true values inside truncation intervals and check chains of operations.
+- [Multiplication tests](internal/dec36/mul18_test.go) compare the stored digits and flags of N128 and N256 products with independent calculations.
+- The [integer tests](i128/int_test.go) check results, wrapping and range flags against `big.Int`. [Conversion tests](convert_test.go) cover changes of width and representation.
+- We [cross-check N192 and N256 against shopspring/decimal](checks/README.md#what-the-tests-verify) on 150,000 generated input pairs per type in a full run. The tests cover arithmetic, six rounding modes, comparisons, formatting and conversions. They apply each type's range and precision to the reference results to check the stored digits and flags.
+- The [allocation tests](alloc_external_test.go) exercise the public API.
 
-```bash
+```sh
 go test ./...
+go test -tags numeric_portable ./...
+(cd checks && go test ./...)
+(cd encoding/nproto && go test ./...)
 ```
 
-```bash
-go test -run '^$' -fuzz FuzzParse -fuzztime 1m ./internal/dec36
-```
-
-For a longer look before a release: every generated test at 25 times its size on new values, every fuzz target for ten minutes each, the tests on 32-bit and big-endian processors under Docker, and mutation testing.
-
-```bash
-NUMERIC_SOAK=25 NUMERIC_SEED=7 go test ./...
-```
-
-```bash
-scripts/fuzz.sh 10
-```
-
-```bash
-scripts/platforms.sh
-```
-
-```bash
-scripts/mutate.py
-```
-
-### Generated code
-
-The arithmetic of the decimal types is in `internal/dec36`, and the public packages are thin wrappers over it. Much of the module is generated from one hand-written source, so that the packages cannot drift apart: `n192` and `n128` from `n256`, `i256` from `i128`, the shared tests and examples, and the `encoding/nsql` adapters. After changing a source file or the generator in `internal/gen`, run:
-
-```bash
-go generate ./...
-```
-
-CI fails if a generated file is out of date. `encoding/nproto/numeric.pb.go` is generated from the `.proto` file with [buf](https://buf.build) and `protoc-gen-go`; run `go generate ./...` in `encoding/nproto` after changing it.
-
----
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
-
----
+For longer runs, use `NUMERIC_SOAK=25 NUMERIC_SEED=7 go test ./...`, [fuzzing](scripts/fuzz.sh), [platform tests](scripts/platforms.sh) or [mutation testing](scripts/mutate.py).
 
 ## Contributing
 
-Contributions are welcome. Please make sure changes:
+Keep arithmetic allocation-free, preserve decimal marks and integer range checks, and include tests for new behaviour. Avoid package-level variables in public packages. Edit the source templates or [generator](internal/gen) for generated files, run `go generate ./...` and check `golangci-lint run ./...`. Regenerate protocol buffers in [`encoding/nproto`](encoding/nproto/README.md).
 
-- keep every operation **allocation-free** (the allocation tests will tell you)
-- keep the **fixed-precision model**: decimal results are exact or marked, integer results are checked
-- add no package-level variables to the public packages
-- come with tests, and pass the `math/big` and shopspring comparisons
-- regenerate with `go generate ./...`
-- pass `golangci-lint run ./...` with no findings
+## License
+
+[MIT](LICENSE)

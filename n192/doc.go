@@ -4,23 +4,21 @@
 // before the decimal point and 36 after it, held in 24 bytes with no
 // pointers.
 //
-// Arithmetic is exact wherever the result fits, and says so where it does
-// not: a result with no mark is the true result, one marked ~ is the true
-// result cut short at the last decimal place, and one marked ~~ is
-// approximate. Nothing allocates except the methods that must return a new
-// string or byte slice, and each of those has an Append form that does not.
+// Basic arithmetic on exact inputs is exact when the result fits.
+// A single ~ indicates truncation toward zero. Two marks (~~) mean
+// the result is approximate. Use IsExact to check a result before
+// storing it. Arithmetic uses no heap allocations.
 //
 //	price := n192.MustFromString("19.99")
 //	total := price.Mul(n192.FromInt(3)) // 59.97
 //
-// Every numeric type of this module has a package of its own, named for its
-// size in bits, and they all have the same names: a type called Numeric,
-// FromString, Parse, Sum and the rest. A program that imports this package
-// under a name of its own choosing,
+// Each decimal package provides Numeric, FromString, Parse, Sum and the
+// same arithmetic methods. Give the import a local name to keep the choice
+// of width in one place.
 //
 //	import dec "github.com/nehemming/numeric/n192"
 //
-// can move to another type, such as n256, by changing that one line. Package
-// numeric, the parent of this one, has every type side by side for programs
-// that use several.
+// Change that import to n256 to use a different width. The top-level
+// package github.com/nehemming/numeric exposes all types together.
+// Its default Numeric is an alias for n256.Numeric.
 package n192

@@ -11,6 +11,8 @@ import (
 	"github.com/nehemming/numeric/n128"
 	"github.com/nehemming/numeric/n192"
 	"github.com/nehemming/numeric/n256"
+	"github.com/nehemming/numeric/n384"
+	"github.com/nehemming/numeric/n512"
 	"github.com/nehemming/numeric/u128"
 	"github.com/nehemming/numeric/u256"
 )
@@ -31,6 +33,14 @@ type N192 = n192.Numeric
 // N128 is n128.Numeric: a signed decimal with 18 digits before the decimal
 // point and 18 after it, held in 16 bytes.
 type N128 = n128.Numeric
+
+// N384 is n384.Numeric: a signed decimal with 36 digits before the decimal
+// point and 72 after it, held in 48 bytes.
+type N384 = n384.Numeric
+
+// N512 is n512.Numeric: a signed decimal with 72 digits before the decimal
+// point and 72 after it, held in 64 bytes.
+type N512 = n512.Numeric
 
 // RoundMode selects how Round and Quantize treat the digits they discard.
 // All modes are exact: they never go through a float. A value that is not
@@ -260,14 +270,14 @@ func FromI256(v I256) Numeric { return n256.FromI256(v) }
 // method U256. See n256.FromU256.
 func FromU256(v U256) Numeric { return n256.FromU256(v) }
 
-// FromN192 returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks. The reverse is the method N192 of a
-// Numeric. See n256.FromN192.
+// FromN192 converts x to Numeric. Finite values keep their digits and marks.
+// See n256.FromN192 for overflow handling. The reverse is the method N192.
 func FromN192(x N192) Numeric { return n256.FromN192(x) }
 
-// FromN128 returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks. The reverse is the method N128 of a
-// Numeric. See n256.FromN128.
+// FromN128 converts x to Numeric. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n256.FromN128 for overflow handling. The reverse is the method N128.
 func FromN128(x N128) Numeric { return n256.FromN128(x) }
 
 // N256Zero returns the number zero, which is also the zero value of N256.
@@ -412,14 +422,14 @@ func N256FromI256(v I256) N256 { return n256.FromI256(v) }
 // method U256. See n256.FromU256.
 func N256FromU256(v U256) N256 { return n256.FromU256(v) }
 
-// N256FromN192 returns x as a N256. The conversion of a finite value is
-// always exact and keeps its inexact marks. The reverse is the method N192.
-// See n256.FromN192.
+// N256FromN192 converts x to N256. Finite values keep their digits and marks.
+// See n256.FromN192 for overflow handling. The reverse is the method N192.
 func N256FromN192(x N192) N256 { return n256.FromN192(x) }
 
-// N256FromN128 returns x as a N256. The conversion of a finite value is
-// always exact and keeps its inexact marks. The reverse is the method N128.
-// See n256.FromN128.
+// N256FromN128 converts x to N256. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n256.FromN128 for overflow handling. The reverse is the method N128.
 func N256FromN128(x N128) N256 { return n256.FromN128(x) }
 
 // N192Zero returns the number zero, which is also the zero value of N192.
@@ -564,9 +574,10 @@ func N192FromI256(v I256) N192 { return n192.FromI256(v) }
 // method U256. See n192.FromU256.
 func N192FromU256(v U256) N192 { return n192.FromU256(v) }
 
-// N192FromN128 returns x as a N192. The conversion of a finite value is
-// always exact and keeps its inexact marks. The reverse is the method N128.
-// See n192.FromN128.
+// N192FromN128 converts x to N192. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n192.FromN128 for overflow handling. The reverse is the method N128.
 func N192FromN128(x N128) N192 { return n192.FromN128(x) }
 
 // N128Zero returns the number zero, which is also the zero value of N128.
@@ -710,6 +721,328 @@ func N128FromI256(v I256) N128 { return n128.FromI256(v) }
 // type has before its decimal point gives an overflow. The reverse is the
 // method U256. See n128.FromU256.
 func N128FromU256(v U256) N128 { return n128.FromU256(v) }
+
+// N384Zero returns the number zero, which is also the zero value of N384.
+func N384Zero() N384 { return N384{} }
+
+// N384FromString parses s, which may be any text String writes. See the package
+// documentation for the accepted syntax. Invalid input gives NaN and an error
+// wrapping ErrParseFormatNumeric.
+//
+// The digits after '<' are not read as a value, with one exception: the
+// text the narrower type writes for an overflow, read as the wider type. It
+// holds the largest value of the narrower type, and a value beyond that may
+// well be inside the wider range. The wider type reads it as NaN, as the
+// conversion of such a value is, and not as an overflow of its own.
+//
+// A nil error does not mean an ordinary number. Empty or blank input and
+// "NaN" give NaN; the '~' and '<' marks are accepted; digits beyond the range
+// or the decimal places of the type give an overflow or an inexact value.
+// Check IsExact, or use Parse, which makes all of those errors, for text
+// from outside the program.
+func N384FromString(s string) (N384, error) {
+	return n384.FromString(s)
+}
+
+// N384FromBytes is FromString for a byte slice. It does not retain b.
+func N384FromBytes(b []byte) (N384, error) {
+	return n384.FromBytes(b)
+}
+
+// N384Parse reads a plain number, and is the function to use on text that is not
+// trusted. It accepts the same syntax as FromString but only a value the type
+// holds exactly, so a nil error means an ordinary, exact number.
+//
+// Everything FromString would report through a mark is an error here, wrapping
+// ErrNotExact: empty text and "NaN", text marked with '~' or '<', a value out
+// of range, and one with more decimal places than the type has. As for
+// FromString, the result is NaN whenever there is an error.
+func N384Parse(s string) (N384, error) {
+	return n384.Parse(s)
+}
+
+// N384ParseBytes is the strict parser for a byte slice. It does not retain b.
+func N384ParseBytes(b []byte) (N384, error) {
+	return n384.ParseBytes(b)
+}
+
+// N384MustFromString is FromString for text known to be valid, such as a constant
+// in source code. It panics if s cannot be parsed.
+func N384MustFromString(s string) N384 {
+	return n384.MustFromString(s)
+}
+
+// N384FromInt returns i as a N384. If i is outside the range of the type the
+// result is an overflow.
+func N384FromInt(i int64) N384 {
+	return n384.FromInt(i)
+}
+
+// N384FromFloat64 returns the shortest decimal that round-trips to f, which is
+// the number a person would write for that float: FromFloat64(0.1) is 0.1.
+// A NaN float gives NaN, and the infinities and any float beyond the range
+// give an overflow. A float with digits past the last decimal place is
+// truncated there and marked so.
+//
+// A float64 carries at most 17 significant digits, so prefer FromString or
+// FromInt whenever the exact decimal value is known.
+func N384FromFloat64(f float64) N384 {
+	return n384.FromFloat64(f)
+}
+
+// N384One returns 1, or -1 if isNeg is true.
+func N384One(isNeg bool) N384 {
+	return n384.One(isNeg)
+}
+
+// N384NaN returns a N384 that is not a number.
+func N384NaN() N384 {
+	return n384.NaN()
+}
+
+// N384Sum returns the sum of vals, or zero if there are none.
+//
+// The total is accumulated exactly before it is brought back into range, so
+// the result does not depend on the order of vals: Sum(max, 1, -1) is max,
+// where max.Add(1).Sub(1) is NaN, the overflow in the middle having lost
+// track of the value.
+func N384Sum(vals ...N384) N384 {
+	return n384.Sum(vals...)
+}
+
+// N384Avg returns the arithmetic mean of vals, truncated toward zero at the last
+// decimal place and marked inexact if digits were dropped. With no values it
+// returns NaN.
+//
+// The total is accumulated exactly, so the mean of values near the top of the
+// range is correct even though their sum is out of range.
+func N384Avg(vals ...N384) N384 {
+	return n384.Avg(vals...)
+}
+
+// N384ValidateIntRange always returns nil. N384 represents every int64 exactly.
+func N384ValidateIntRange(i int64) error {
+	return n384.ValidateIntRange(i)
+}
+
+// N384ValidateFloatRange returns an error wrapping ErrFloatOutOfRange if f is NaN,
+// infinite, or too large to be held by a N384.
+func N384ValidateFloatRange(f float64) error {
+	return n384.ValidateFloatRange(f)
+}
+
+// N384Band gathers items into bands of a fixed width and merges the items that
+// share a band. See n384.Band, which it calls.
+func N384Band[T any](dst, items []T, step N384, mode RoundMode, price func(*T) *N384, merge func(band, item *T)) []T {
+	return n384.Band(dst, items, step, mode, price, merge)
+}
+
+// N384BandFunc is N384Band with the bands chosen by a function in place of a
+// fixed step. See n384.BandFunc, which it calls.
+func N384BandFunc[T any](dst, items []T, band func(N384) N384, price func(*T) *N384, merge func(band, item *T)) []T {
+	return n384.BandFunc(dst, items, band, price, merge)
+}
+
+// N384FromI128 returns the integer v as a N384. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I128. See n384.FromI128.
+func N384FromI128(v I128) N384 { return n384.FromI128(v) }
+
+// N384FromU128 returns the integer v as a N384. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U128. See n384.FromU128.
+func N384FromU128(v U128) N384 { return n384.FromU128(v) }
+
+// N384FromI256 returns the integer v as a N384. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I256. See n384.FromI256.
+func N384FromI256(v I256) N384 { return n384.FromI256(v) }
+
+// N384FromU256 returns the integer v as a N384. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U256. See n384.FromU256.
+func N384FromU256(v U256) N384 { return n384.FromU256(v) }
+
+// N384FromN256 converts x to N384. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n384.FromN256 for overflow handling. The reverse is the method N256.
+func N384FromN256(x N256) N384 { return n384.FromN256(x) }
+
+// N384FromN192 converts x to N384. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n384.FromN192 for overflow handling. The reverse is the method N192.
+func N384FromN192(x N192) N384 { return n384.FromN192(x) }
+
+// N384FromN128 converts x to N384. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n384.FromN128 for overflow handling. The reverse is the method N128.
+func N384FromN128(x N128) N384 { return n384.FromN128(x) }
+
+// N512Zero returns the number zero, which is also the zero value of N512.
+func N512Zero() N512 { return N512{} }
+
+// N512FromString parses s, which may be any text String writes. See the package
+// documentation for the accepted syntax. Invalid input gives NaN and an error
+// wrapping ErrParseFormatNumeric.
+//
+// The digits after '<' are not read as a value, with one exception: the
+// text the narrower type writes for an overflow, read as the wider type. It
+// holds the largest value of the narrower type, and a value beyond that may
+// well be inside the wider range. The wider type reads it as NaN, as the
+// conversion of such a value is, and not as an overflow of its own.
+//
+// A nil error does not mean an ordinary number. Empty or blank input and
+// "NaN" give NaN; the '~' and '<' marks are accepted; digits beyond the range
+// or the decimal places of the type give an overflow or an inexact value.
+// Check IsExact, or use Parse, which makes all of those errors, for text
+// from outside the program.
+func N512FromString(s string) (N512, error) {
+	return n512.FromString(s)
+}
+
+// N512FromBytes is FromString for a byte slice. It does not retain b.
+func N512FromBytes(b []byte) (N512, error) {
+	return n512.FromBytes(b)
+}
+
+// N512Parse reads a plain number, and is the function to use on text that is not
+// trusted. It accepts the same syntax as FromString but only a value the type
+// holds exactly, so a nil error means an ordinary, exact number.
+//
+// Everything FromString would report through a mark is an error here, wrapping
+// ErrNotExact: empty text and "NaN", text marked with '~' or '<', a value out
+// of range, and one with more decimal places than the type has. As for
+// FromString, the result is NaN whenever there is an error.
+func N512Parse(s string) (N512, error) {
+	return n512.Parse(s)
+}
+
+// N512ParseBytes is the strict parser for a byte slice. It does not retain b.
+func N512ParseBytes(b []byte) (N512, error) {
+	return n512.ParseBytes(b)
+}
+
+// N512MustFromString is FromString for text known to be valid, such as a constant
+// in source code. It panics if s cannot be parsed.
+func N512MustFromString(s string) N512 {
+	return n512.MustFromString(s)
+}
+
+// N512FromInt returns i as a N512. If i is outside the range of the type the
+// result is an overflow.
+func N512FromInt(i int64) N512 {
+	return n512.FromInt(i)
+}
+
+// N512FromFloat64 returns the shortest decimal that round-trips to f, which is
+// the number a person would write for that float: FromFloat64(0.1) is 0.1.
+// A NaN float gives NaN, and the infinities and any float beyond the range
+// give an overflow. A float with digits past the last decimal place is
+// truncated there and marked so.
+//
+// A float64 carries at most 17 significant digits, so prefer FromString or
+// FromInt whenever the exact decimal value is known.
+func N512FromFloat64(f float64) N512 {
+	return n512.FromFloat64(f)
+}
+
+// N512One returns 1, or -1 if isNeg is true.
+func N512One(isNeg bool) N512 {
+	return n512.One(isNeg)
+}
+
+// N512NaN returns a N512 that is not a number.
+func N512NaN() N512 {
+	return n512.NaN()
+}
+
+// N512Sum returns the sum of vals, or zero if there are none.
+//
+// The total is accumulated exactly before it is brought back into range, so
+// the result does not depend on the order of vals: Sum(max, 1, -1) is max,
+// where max.Add(1).Sub(1) is NaN, the overflow in the middle having lost
+// track of the value.
+func N512Sum(vals ...N512) N512 {
+	return n512.Sum(vals...)
+}
+
+// N512Avg returns the arithmetic mean of vals, truncated toward zero at the last
+// decimal place and marked inexact if digits were dropped. With no values it
+// returns NaN.
+//
+// The total is accumulated exactly, so the mean of values near the top of the
+// range is correct even though their sum is out of range.
+func N512Avg(vals ...N512) N512 {
+	return n512.Avg(vals...)
+}
+
+// N512ValidateIntRange always returns nil. N512 represents every int64 exactly.
+func N512ValidateIntRange(i int64) error {
+	return n512.ValidateIntRange(i)
+}
+
+// N512ValidateFloatRange returns an error wrapping ErrFloatOutOfRange if f is NaN,
+// infinite, or too large to be held by a N512.
+func N512ValidateFloatRange(f float64) error {
+	return n512.ValidateFloatRange(f)
+}
+
+// N512Band gathers items into bands of a fixed width and merges the items that
+// share a band. See n512.Band, which it calls.
+func N512Band[T any](dst, items []T, step N512, mode RoundMode, price func(*T) *N512, merge func(band, item *T)) []T {
+	return n512.Band(dst, items, step, mode, price, merge)
+}
+
+// N512BandFunc is N512Band with the bands chosen by a function in place of a
+// fixed step. See n512.BandFunc, which it calls.
+func N512BandFunc[T any](dst, items []T, band func(N512) N512, price func(*T) *N512, merge func(band, item *T)) []T {
+	return n512.BandFunc(dst, items, band, price, merge)
+}
+
+// N512FromI128 returns the integer v as a N512. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I128. See n512.FromI128.
+func N512FromI128(v I128) N512 { return n512.FromI128(v) }
+
+// N512FromU128 returns the integer v as a N512. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U128. See n512.FromU128.
+func N512FromU128(v U128) N512 { return n512.FromU128(v) }
+
+// N512FromI256 returns the integer v as a N512. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method I256. See n512.FromI256.
+func N512FromI256(v I256) N512 { return n512.FromI256(v) }
+
+// N512FromU256 returns the integer v as a N512. A value with more digits than the
+// type has before its decimal point gives an overflow. The reverse is the
+// method U256. See n512.FromU256.
+func N512FromU256(v U256) N512 { return n512.FromU256(v) }
+
+// N512FromN384 converts x to N512. Finite values keep their digits and marks.
+// See n512.FromN384 for overflow handling. The reverse is the method N384.
+func N512FromN384(x N384) N512 { return n512.FromN384(x) }
+
+// N512FromN256 converts x to N512. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n512.FromN256 for overflow handling. The reverse is the method N256.
+func N512FromN256(x N256) N512 { return n512.FromN256(x) }
+
+// N512FromN192 converts x to N512. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n512.FromN192 for overflow handling. The reverse is the method N192.
+func N512FromN192(x N192) N512 { return n512.FromN192(x) }
+
+// N512FromN128 converts x to N512. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// See n512.FromN128 for overflow handling. The reverse is the method N128.
+func N512FromN128(x N128) N512 { return n512.FromN128(x) }
 
 // I128 is i128.Int: a signed integer of 128 bits.
 type I128 = i128.Int

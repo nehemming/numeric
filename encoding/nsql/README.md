@@ -1,73 +1,76 @@
-# nsql
+# Numeric for database/sql
 
-`encoding/nsql` adapts the numeric types to `database/sql`. Each type of the module has an adapter package of its own, named after it, and the adapter packages have the same names inside as each other.
+Use the adapter for your [Numeric type](../../README.md#choosing-a-type) to read and write values with Go's `database/sql`. Each adapter implements `sql.Scanner` and `driver.Valuer`. The embedded number has the same type whether you imported its own package or the top-level `numeric` package.
 
-| Type | Adapter package | Types in it |
-|---|---|---|
-| `n256.Numeric` | `encoding/nsql/sqln256` | `NumericVal`, `NullNumericVal`, `NumericStr`, `NullNumericStr` |
-| `n192.Numeric` | `encoding/nsql/sqln192` | the same four |
-| `n128.Numeric` | `encoding/nsql/sqln128` | the same four |
-| `i128.Int` | `encoding/nsql/sqli128` | `IntVal`, `NullIntVal` |
-| `u128.UInt` | `encoding/nsql/sqlu128` | `UIntVal`, `NullUIntVal` |
-| `i256.Int` | `encoding/nsql/sqli256` | `IntVal`, `NullIntVal` |
-| `u256.UInt` | `encoding/nsql/sqlu256` | `UIntVal`, `NullUIntVal` |
+## Read and write a price
+
+For an N128 price in a `NOT NULL DECIMAL` column, scan into `*sqln128.NumericVal` and pass `sqln128.NumericVal` to `Exec`. These examples use PostgreSQL placeholders.
 
 ```go
-import "github.com/nehemming/numeric/encoding/nsql/sqln128"
+import (
+    "database/sql"
 
-var price sqln128.NumericVal
-err := db.QueryRow(`SELECT price FROM quotes WHERE id = $1`, id).Scan(&price)
+    "github.com/nehemming/numeric/encoding/nsql/sqln128"
+    "github.com/nehemming/numeric/n128"
+)
 
-_, err = db.Exec(`UPDATE quotes SET price = $1 WHERE id = $2`, sqln128.NumericVal{Numeric: p}, id)
+func readPrice(db *sql.DB, id int64) (n128.Numeric, error) {
+    var price sqln128.NumericVal
+    err := db.QueryRow("SELECT price FROM quotes WHERE id = $1", id).Scan(&price)
+    return price.Numeric, err
+}
+
+func writePrice(db *sql.DB, id int64, price n128.Numeric) error {
+    _, err := db.Exec("UPDATE quotes SET price = $1 WHERE id = $2",
+        sqln128.NumericVal{Numeric: price}, id)
+    return err
+}
 ```
 
-Each adapter embeds its number, so the number's methods are there on the adapter: `price.Mul(qty)` works, and `price.Numeric` is the plain value.
+## Choose an adapter
 
-## The decimal adapters
+Each package is under `github.com/nehemming/numeric/encoding/nsql/`.
 
-| Adapter | Column | NULL | A value that is NaN, overflowed or inexact |
+| Number | Package | Required value | Nullable value |
 |---|---|---|---|
-| `NumericVal` | `NUMERIC` or `DECIMAL`, `NOT NULL` | scanning NULL is an error | refused in both directions with `nsql.ErrIsUnderOverNaN` |
-| `NullNumericVal` | `NUMERIC` or `DECIMAL`, nullable | `Valid` is false | refused: a valid number that cannot be stored is an error, never a silent NULL |
-| `NumericStr` | text, `NOT NULL` | scans as NaN | stored as the library's own text, marks included, and read back as it was |
-| `NullNumericStr` | text, nullable | `Valid` is false | stored as text |
+| `n128.Numeric` | [`sqln128`](sqln128) | `NumericVal` | `NullNumericVal` |
+| `n192.Numeric` | [`sqln192`](sqln192) | `NumericVal` | `NullNumericVal` |
+| `n256.Numeric` | [`sqln256`](sqln256) | `NumericVal` | `NullNumericVal` |
+| `n384.Numeric` | [`sqln384`](sqln384) | `NumericVal` | `NullNumericVal` |
+| `n512.Numeric` | [`sqln512`](sqln512) | `NumericVal` | `NullNumericVal` |
+| `i128.Int` | [`sqli128`](sqli128) | `IntVal` | `NullIntVal` |
+| `u128.UInt` | [`sqlu128`](sqlu128) | `UIntVal` | `NullUIntVal` |
+| `i256.Int` | [`sqli256`](sqli256) | `IntVal` | `NullIntVal` |
+| `u256.UInt` | [`sqlu256`](sqlu256) | `UIntVal` | `NullUIntVal` |
 
-A numeric column holds plain numbers only, so the `Val` adapters are strict. Reading is strict too: a column value that is out of range, or has more decimal places than the type holds, is an error and leaves the destination unchanged.
+**Decimal columns.** `NumericVal` and `NullNumericVal` require exact finite numbers when reading or writing a non-NULL value. Inexact results, overflow and NaN produce errors. Choose a database precision and scale that cover the values you plan to store. The adapter cannot detect rounding performed by the database after a write. Storing the entire N384 or N512 range requires a database that supports 108 or 144 digits of precision respectively, with scale 72.
 
-### NULL in place of an error
+**Text columns.** Each decimal adapter package also provides `NumericStr` and `NullNumericStr`. These preserve [marks](../../README.md#inexact-results-overflow-and-nan), overflow and NaN as text. `NumericStr` reads SQL `NULL` as NaN. Use `NullNumericStr` to distinguish the two.
 
-Where a result that cannot be stored should become NULL and not fail the statement, call `OrNull` at the point of use:
+**Integers.** The same integer adapters work with numeric or text columns. Scanning a fraction, an out-of-range integer or a floating-point value returns an error.
+
+## Handle NULL explicitly
+
+Nullable adapters embed a number and a `Valid` flag. Check `Valid` before using the number. A zero-value nullable adapter writes SQL `NULL`. Set `Valid: true` to store zero. Scanning `NULL` into a non-nullable `Val` adapter returns an error.
+
+A valid `NullNumericVal` containing a marked decimal returns an error on write. If your schema uses `NULL` for an unavailable result, `OrNull()` makes that choice explicit.
 
 ```go
-_, err = db.Exec(`UPDATE stats SET ratio = $1 WHERE id = $2`, sqln128.NumericVal{Numeric: a.Div(b)}.OrNull(), id)
+ratio := sqln128.NumericVal{Numeric: a.Div(b)}
+_, err := db.Exec("UPDATE stats SET ratio = $1 WHERE id = $2", ratio.OrNull(), id)
+return err
 ```
 
-`OrNull` returns the nullable adapter: valid for a plain number, and NULL for NaN, an overflow or an inexact value. There is one adapter type for the column and the choice between an error and NULL is made per statement, so no second set of types is needed. To store an inexact value as its digits, take the mark off first with `AsExact`.
+Here a division by zero **or a truncated quotient** becomes `NULL`. If a rounded quotient is acceptable, apply the required rounding policy before constructing the adapter.
 
-## The integer adapters
+## Driver values and errors
 
-`IntVal` is for a `NOT NULL` column and `NullIntVal` for a nullable one. An integer is always a plain number, so there is nothing to refuse on the way out and no text-column form. Scanning accepts text and the driver's integers; a float is refused, because a column of floats does not hold these numbers faithfully. A number that does not fit the type is an error.
+Adapters write non-NULL numbers as decimal strings. Prefer drivers that return decimal text or bytes so the source digits survive. Decimal adapters also accept `int64` and `float64`. A float may already have lost precision. Integer adapters accept `int64`, `uint64`, decimal strings and byte slices.
 
-## How NULL is held
+Use `errors.Is` with `nsql.ErrCannotCoerceScannedType` for an unsupported input type or `nsql.ErrIsUnderOverNaN` for a marked decimal rejected by a numeric adapter. Parsing and range errors can also come from the underlying number package.
 
-The nullable adapters hold the number and a `Valid` flag side by side, as `sql.NullInt64` does. There is no pointer, so a slice of them is one block of memory that the garbage collector does not have to scan.
+## Storage
 
-| Adapter | Size on amd64 and arm64 |
-|---|---|
-| `sqln256.NullNumericVal`, `sqli256.NullIntVal`, `sqlu256.NullUIntVal` | 40 bytes: the 32-byte number, the flag, and padding to a word |
-| `sqln192.NullNumericVal` | 32 bytes |
-| `sqln128.NullNumericVal`, `sqli128.NullIntVal`, `sqlu128.NullUIntVal` | 24 bytes |
+Nullable adapters store the flag alongside the number without a pointer. With eight-byte alignment they occupy 24 bytes for 128-bit values, 32 bytes for N192 and 40 bytes for 256-bit values. With four-byte alignment each size decreases by four bytes. The wide decimals always use four-byte alignment. Their nullable adapters occupy 52 bytes for N384 and 68 bytes for N512. See the [layout tests](sizes_test.go).
 
-On a platform that aligns the number to four bytes the padding is four bytes shorter.
-
-The layout of the number inside is that of its own type; see the README of [`n256`](../../n256), [`n192`](../../n192), [`n128`](../../n128), [`i128`](../../i128), [`u128`](../../u128), [`i256`](../../i256) or [`u256`](../../u256).
-
-## What goes to the database
-
-Values are sent as decimal text, which every driver accepts for a `NUMERIC` column and which loses no digits. They can be scanned from text, bytes and integers, and the decimal adapters also from floats. A float that arrives from a driver has already lost precision; prefer drivers and column types that deliver decimals as text.
-
-The nullable adapters write an invalid value as JSON `null` and as empty text, and read each of those back as invalid. The nullable decimal adapters also have a binary form, in which an invalid value is a single zero byte.
-
-## Errors
-
-`nsql.ErrCannotCoerceScannedType` and `nsql.ErrIsUnderOverNaN` are constants in this package, shared by every adapter and matched with `errors.Is`. Each adapter package has them under the same names.
+An invalid nullable value encodes as JSON `null` or empty text. Nullable decimals also encode an invalid value as a single zero byte in binary.

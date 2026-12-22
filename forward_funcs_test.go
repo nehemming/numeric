@@ -46,6 +46,10 @@ func samples(t *testing.T, typ reflect.Type) []reflect.Value {
 		out = []any{big.NewInt(0), big.NewInt(5), big.NewInt(-5), huge, new(big.Int).Neg(huge)}
 	case reflect.TypeFor[numeric.Numeric]():
 		out = each(func(s string) any { v, _ := numeric.FromString(s); return v })
+	case reflect.TypeFor[numeric.N512]():
+		out = each(func(s string) any { v, _ := numeric.N512FromString(s); return v })
+	case reflect.TypeFor[numeric.N384]():
+		out = each(func(s string) any { v, _ := numeric.N384FromString(s); return v })
 	case reflect.TypeFor[numeric.N192]():
 		out = each(func(s string) any { v, _ := numeric.N192FromString(s); return v })
 	case reflect.TypeFor[numeric.N128]():

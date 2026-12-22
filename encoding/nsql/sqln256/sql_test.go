@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"testing"
 
 	"github.com/nehemming/numeric/encoding/nsql/sqln256"
@@ -17,7 +18,7 @@ import (
 )
 
 // This file is the test of every decimal adapter: it is written for values
-// that each of the three types holds, and generated for the others.
+// that each decimal type holds, and generated for the others.
 
 // column is what the four adapter types have in common.
 type column interface {
@@ -39,8 +40,8 @@ var columns = []struct {
 	{"NullNumericStr", func() column { return &sqln256.NullNumericStr{} }, false, true},
 }
 
-// tooPrecise has one more decimal place than any of the types holds.
-const tooPrecise = "0.1234567890123456789012345678901234567"
+// tooPrecise is smaller than a single step of any decimal type.
+const tooPrecise = "1e-73"
 
 func TestScanAndValue(t *testing.T) {
 	for _, c := range columns {
@@ -75,10 +76,17 @@ func TestScanAndValue(t *testing.T) {
 				t.Errorf("%s: Scan(%v) = %v, value now %s; want %v and the value unchanged", c.name, tc.src, err, v, tc.want)
 			}
 		}
-		// The largest int64 fits the widest type only.
-		err := v.Scan(int64(math.MaxInt64))
-		if fits := n256.ValidateIntRange(math.MaxInt64) == nil; fits != (err == nil) || (!fits && !errors.Is(err, n256.ErrIntegerOutOfRange)) {
-			t.Errorf("%s: Scan(MaxInt64) = %v, and it fits: %v", c.name, err, fits)
+		// The signed endpoints have 19 digits. The two types with 18
+		// whole digits must reject both and preserve the previous value.
+		for _, endpoint := range []int64{math.MinInt64, math.MaxInt64} {
+			err := v.Scan(endpoint)
+			if n256.FromInt(endpoint).HasOverflow() {
+				if !errors.Is(err, n256.ErrIntegerOutOfRange) || v.String() != "19.99" {
+					t.Errorf("%s: Scan(%d) = %v, value now %s", c.name, endpoint, err, v)
+				}
+			} else if want := strconv.FormatInt(endpoint, 10); err != nil || v.String() != want {
+				t.Errorf("%s: Scan(%d) = %s, %v, want %s", c.name, endpoint, v, err, want)
+			}
 		}
 
 		// A numeric column holds plain numbers; a text column holds anything
@@ -104,7 +112,7 @@ func TestScanAndValue(t *testing.T) {
 
 		// NULL.
 		w := c.make()
-		err = w.Scan(nil)
+		err := w.Scan(nil)
 		got, valErr := w.Value()
 		switch {
 		case c.null && (err != nil || got != nil || valErr != nil || w.String() != "null"):

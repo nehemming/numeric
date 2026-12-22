@@ -26,7 +26,7 @@ import (
 type decimal struct {
 	pkg      string // package name: n256
 	impl     string // internal package holding the arithmetic
-	implType string // its type there: Numeric or N192
+	implType string // internal arithmetic type
 	source   string // the file its methods are read from
 	bytes    int
 	whole    int // digits before the decimal point
@@ -66,7 +66,7 @@ func (d decimal) wrap(e string) string {
 // own lists what dec36.N128 does itself, by the name it has there: methods
 // under their own name, functions under the name of the one they stand for.
 var own = map[string]string{
-	"Round": "Round", "Quantize": "Quantize",
+	"Round": "Round", "Quantize": "Quantize", "Mul": "Mul",
 	"N192Sum": "N128Sum", "N192Avg": "N128Avg", "N192Parse": "N128Parse", "N192ParseBytes": "N128ParseBytes",
 }
 
@@ -80,6 +80,8 @@ var decimals = []decimal{
 	{pkg: "n256", impl: "dec36", implType: "Numeric", source: "internal/dec36/numeric.go", bytes: 32, whole: 36, frac: 36, narrower: []string{"n192", "n128"}},
 	{pkg: "n192", impl: "dec36", implType: "N192", source: "internal/dec36/n192.go", bytes: 24, whole: 18, frac: 36, narrower: []string{"n128"}},
 	{pkg: "n128", impl: "dec36", implType: "N192", source: "internal/dec36/n192.go", bytes: 16, whole: 18, frac: 18, narrowed: true},
+	{pkg: "n384", impl: "dec72", implType: "N384", source: "internal/dec72/n384.go", bytes: 48, whole: 36, frac: 72, narrower: []string{"n256", "n192", "n128"}},
+	{pkg: "n512", impl: "dec72", implType: "N512", source: "internal/dec72/n512.go", bytes: 64, whole: 72, frac: 72, narrower: []string{"n384", "n256", "n192", "n128"}},
 }
 
 func decimalByName(pkg string) decimal {
@@ -215,6 +217,9 @@ func (d decimal) publicName(name string) string {
 // publicText rewrites a doc comment written for the internal type so that it
 // reads for the public one.
 func (d decimal) publicText(s string) string {
+	if d.narrowed {
+		s = strings.NewReplacer("36 places", "18 places", "as 36.", "as 18.").Replace(s)
+	}
 	if d.implType != "Numeric" {
 		s = regexp.MustCompile(`\b`+d.implType+`([A-Z]\w*)`).ReplaceAllString(s, "$1")
 		s = regexp.MustCompile(`\b`+d.implType+`\b`).ReplaceAllString(s, "Numeric")
@@ -433,7 +438,10 @@ const (
 		if nd.narrowed {
 			in += ".N192()"
 		}
-		if nd.implType != d.implType {
+		if d.frac == 72 {
+			in = d.impl + "." + d.implType + "From" + nd.implType + "(" + in + ")"
+			out += "." + nd.implType + "()"
+		} else if nd.implType != d.implType {
 			in += ".Numeric()"
 			out += "." + nd.implType + "()"
 		}
@@ -447,18 +455,17 @@ const (
 		case nd.frac < d.frac:
 			loses = fmt.Sprintf("Decimal places beyond\n// the %d the narrower type holds are cut off, and the result is marked\n// inexact if any of them was not zero.", nd.frac)
 		}
-		overflow := " An overflow becomes NaN: its magnitude is\n// unknown, and may well be within the wider range."
+		overflow := "\n// An overflow becomes NaN because the original magnitude is unknown."
 		if nd.whole == d.whole {
-			overflow = " An overflow stays an overflow."
+			overflow = "\n// An overflow stays an overflow."
 		}
-		fmt.Fprintf(&b, `// From%s returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks.%s
+		fmt.Fprintf(&b, `// From%s returns x as a Numeric. %s%s
 func From%s(x %s.Numeric) Numeric { return Numeric{%s} }
 
 // %s returns n as the narrower type of package %s. %s
 func (n Numeric) %s() %s.Numeric { return %s.FromCore(%s) }
 
-`, up, overflow, up, n, in, up, n, loses, up, n, n, out)
+`, up, d.widenDoc(nd), overflow, up, n, in, up, n, loses, up, n, n, out)
 	}
 	// Conversions to and from the integer types.
 	whole, back := d.impl+"."+d.implType+"FromWhole", "n.v.Whole()"
@@ -468,11 +475,15 @@ func (n Numeric) %s() %s.Numeric { return %s.FromCore(%s) }
 	if d.narrowed {
 		whole = d.impl + ".N128FromWhole"
 	}
+	var suffix string
+	if d.whole == 72 {
+		suffix = "Wide"
+	}
 	for _, n := range integers {
 		up := strings.ToUpper(n)
 		fmt.Fprintf(&b, `// From%[1]s returns the integer v as a Numeric. A value with more than %[3]d digits
 // is too large, and gives an overflow.
-func From%[1]s(v %[2]s.%[6]s) Numeric { return Numeric{%[4]s(convert.From%[1]s(v))} }
+func From%[1]s(v %[2]s.%[6]s) Numeric { return Numeric{%[4]s(convert.From%[1]s%[7]s(v))} }
 
 // %[1]s returns the whole part of n as an integer of package %[2]s: n with its
 // decimal places cut off, toward zero. ok is false, and the result zero, if
@@ -484,12 +495,20 @@ func (n Numeric) %[1]s() (v %[2]s.%[6]s, ok bool) {
 	if !finite {
 		return %[2]s.%[6]s{}, false
 	}
-	return convert.To%[1]s(neg, hi, lo)
+	return convert.To%[1]s%[7]s(neg, hi, lo)
 }
 
-`, up, n, d.whole, whole, back, intType(n))
+`, up, n, d.whole, whole, back, intType(n), suffix)
 	}
 	return []byte(b.String())
+}
+
+// widenDoc describes the change in the bound on a truncated value.
+func (d decimal) widenDoc(src decimal) string {
+	if d.frac > src.frac {
+		return "Finite values keep their digits. A truncated\n// value becomes approximate because its missing digits can span many\n// steps at the new scale."
+	}
+	return "Finite values keep their digits and marks."
 }
 
 // intType is the name of the type in an integer package: Int in a signed
@@ -515,7 +534,7 @@ func indent(s string) string {
 // bandSource writes a public package's band.go from the internal one: the
 // same code, for the one type of the package in place of a type parameter.
 func bandSource(d decimal) []byte {
-	src, err := os.ReadFile("internal/" + d.impl + "/band.go")
+	src, err := os.ReadFile("internal/dec36/band.go")
 	if err != nil {
 		panic(err)
 	}
@@ -527,11 +546,11 @@ func bandSource(d decimal) []byte {
 	s = strings.ReplaceAll(s, "numeric.Numeric", d.pkg+".Numeric")
 	s = strings.ReplaceAll(s, "numeric.Band", d.pkg+".Band")
 	s = strings.ReplaceAll(s, "numeric.RoundFloor", d.pkg+".RoundFloor")
-	return []byte("// Code generated by internal/gen from internal/" + d.impl + "/band.go; DO NOT EDIT.\n\npackage " + d.pkg + "\n\n" + s)
+	return []byte("// Code generated by internal/gen from internal/dec36/band.go; DO NOT EDIT.\n\npackage " + d.pkg + "\n\n" + s)
 }
 
 // rootSource writes the top package's types.go: every type of the module
-// under one roof. Numeric is the widest decimal, and each type also has a
+// under one roof. Numeric is the default decimal, and each type also has a
 // name of its own, with its package's functions under that name as a prefix.
 func rootSource() []byte {
 	errs, modes := baseNames()
@@ -718,22 +737,11 @@ func %[1]sFrom%[2]s(v %[2]s) %[3]s { return %[4]s.From%[2]s(v) }
 
 	for _, n := range d.narrower {
 		up := strings.ToUpper(n)
-		if prefix != "" {
-			// From a narrower decimal to this one.
-			fmt.Fprintf(b, `// %[1]sFrom%[2]s returns x as a %[3]s. The conversion of a finite value is
-// always exact and keeps its inexact marks. The reverse is the method %[2]s.
-// See %[4]s.From%[2]s.
+		fmt.Fprintf(b, `// %[1]sFrom%[2]s converts x to %[3]s. %[5]s
+// See %[4]s.From%[2]s for overflow handling. The reverse is the method %[2]s.
 func %[1]sFrom%[2]s(x %[2]s) %[3]s { return %[4]s.From%[2]s(x) }
 
-`, prefix, up, typ, d.pkg)
-			continue
-		}
-		fmt.Fprintf(b, `// From%s returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks. The reverse is the method %s of a
-// Numeric. See %s.From%s.
-func From%s(x %s) Numeric { return %s.From%s(x) }
-
-`, up, up, d.pkg, up, up, up, d.pkg, up)
+`, prefix, up, typ, d.pkg, d.widenDoc(decimalByName(n)))
 	}
 }
 
@@ -749,25 +757,23 @@ func docSource(d decimal) []byte {
 // before the decimal point and %[4]d after it, held in %[5]d bytes with no
 // pointers.
 //
-// Arithmetic is exact wherever the result fits, and says so where it does
-// not: a result with no mark is the true result, one marked ~ is the true
-// result cut short at the last decimal place, and one marked ~~ is
-// approximate. Nothing allocates except the methods that must return a new
-// string or byte slice, and each of those has an Append form that does not.
+// Basic arithmetic on exact inputs is exact when the result fits.
+// A single ~ indicates truncation toward zero. Two marks (~~) mean
+// the result is approximate. Use IsExact to check a result before
+// storing it. Arithmetic uses no heap allocations.
 //
 //	price := %[1]s.MustFromString("19.99")
 //	total := price.Mul(%[1]s.FromInt(3)) // 59.97
 //
-// Every numeric type of this module has a package of its own, named for its
-// size in bits, and they all have the same names: a type called Numeric,
-// FromString, Parse, Sum and the rest. A program that imports this package
-// under a name of its own choosing,
+// Each decimal package provides Numeric, FromString, Parse, Sum and the
+// same arithmetic methods. Give the import a local name to keep the choice
+// of width in one place.
 //
 //	import dec "github.com/nehemming/numeric/%[1]s"
 //
-// can move to another type, such as %[6]s, by changing that one line. Package
-// numeric, the parent of this one, has every type side by side for programs
-// that use several.
+// Change that import to %[6]s to use a different width. The top-level
+// package github.com/nehemming/numeric exposes all types together.
+// Its default Numeric is an alias for n256.Numeric.
 package %[1]s
 `, d.pkg, d.bytes*8, d.whole, d.frac, d.bytes, other)
 }

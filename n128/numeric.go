@@ -270,7 +270,7 @@ func (n Numeric) Sub(n2 Numeric) Numeric {
 // truncated or a certain overflow, when the product is exactly zero. Zero
 // times a value that claims nothing is an approximate zero.
 func (n Numeric) Mul(n2 Numeric) Numeric {
-	return Numeric{dec36.Narrow128(n.v.Wide().Mul(n2.v.Wide()))}
+	return Numeric{n.v.Mul(n2.v)}
 }
 
 // Div returns n / n2, truncated toward zero at the last decimal place. If the
@@ -347,10 +347,10 @@ func (n Numeric) Abs() Numeric {
 // The result is exact wherever the answer is certain. It is for an exact n,
 // and for a truncated one, which is rounded as its stored digits and a little
 // more, away from zero; so ~2.5 rounds to 3 in every half mode. The one case
-// that cannot be settled is a half mode at 36 places, where the lost digits
+// that cannot be settled is a half mode at 18 places, where the lost digits
 // are all there is to round and cannot be compared with half a unit: the
-// digits of n are returned, marked approximate. More than 36 places are taken
-// as 36. Round never returns a truncated value.
+// digits of n are returned, marked approximate. More than 18 places are taken
+// as 18. Round never returns a truncated value.
 //
 // An approximate n may truly lie on either side of its digits, so no rounding
 // of it is certain: its digits are rounded as they stand and the result is
