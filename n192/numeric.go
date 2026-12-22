@@ -722,8 +722,10 @@ func (n Numeric) Format(f fmt.State, verb rune) {
 	n.v.FormatAs(f, verb, "n192.Numeric")
 }
 
-// FromN128 returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks. An overflow stays an overflow.
+// FromN128 returns x as a Numeric. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// An overflow stays an overflow.
 func FromN128(x n128.Numeric) Numeric { return Numeric{x.Core().N192()} }
 
 // N128 returns n as the narrower type of package n128. Decimal places beyond

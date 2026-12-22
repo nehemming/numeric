@@ -1,5 +1,11 @@
-// Package numeric provides exact decimal fixed-point numbers and wide
-// integers that never allocate.
+// Package numeric provides fixed-point decimals and checked integers with
+// allocation-free arithmetic. Numeric and N256 both alias n256.Numeric.
+//
+// N types use a fixed decimal scale. They group 18 decimal digits in a
+// 64-bit word (base 10^18) or nine in a 32-bit limb (base 10^9). I and U
+// types are signed and unsigned binary integers with base-2^64 words.
+// For example, N128 can represent 12.34 dollars and I128 can represent
+// the same amount as 1234 cents. Both representations are exact.
 //
 // Each type has a package of its own, named for its size in bits, and this
 // package gathers them in one place:
@@ -7,6 +13,8 @@
 //	Numeric, N256  n256.Numeric  32 bytes  36 digits before the point, 36 after
 //	N192           n192.Numeric  24 bytes  18 digits before the point, 36 after
 //	N128           n128.Numeric  16 bytes  18 digits before the point, 18 after
+//	N384           n384.Numeric  48 bytes  36 digits before the point, 72 after
+//	N512           n512.Numeric  64 bytes  72 digits before the point, 72 after
 //	I128           i128.Int      16 bytes  signed integer of 128 bits
 //	U128           u128.UInt      16 bytes  unsigned integer of 128 bits
 //	I256           i256.Int      32 bytes  signed integer of 256 bits
@@ -17,32 +25,20 @@
 // names (FromString, Sum) and those of the others carry the type as a
 // prefix (N128FromString, U256Sum).
 //
-// There are two ways to use the module, and both are meant. A program that
-// works with several types imports this package and has them side by side.
-// A program that works with one imports that type's package, where every
-// type is called Numeric or Int and every function has its plain name:
+// Import a type's own package to use its short names, or import this
+// package to use several widths. Choose a decimal by the largest amount
+// and smallest step you need, including intermediate calculations.
 //
-//	import dec "github.com/nehemming/numeric/n128"
+// Widen exact operands before multiplication. Every product of two N128
+// values fits exactly in N256, every N192 product fits in N384, and every
+// N256 product fits in N512. Widening a truncated value to more decimal
+// places marks it approximate because the original error bound exceeds
+// one step of the finer type.
 //
-// It can then move to another type by changing that line. The README of
-// each package gives the type's exact layout in memory.
-//
-// Numeric is the decimal to reach for when in doubt. N192 keeps the 36
-// decimal places in less memory for values known to stay below 1e18, and
-// N128 is two machine words, with the 18 decimal places that currency
-// amounts need. The decimal types convert to and from each other, and to
-// and from the integers, which give a decimal's whole part.
-//
-// The rest of this page is about the decimal types, and applies to all
-// three; where it says 36 decimal places, read 18 for N128. The integers
-// are documented in their own packages: their arithmetic is checked, each
-// operation returning its result and whether it is the true one.
-//
-// All are plain comparable values whose zero value is the number zero. Every
-// arithmetic, comparison, rounding and parsing operation works on the stack.
-// Only the methods that must return a new string or byte slice allocate, and
-// String, StringFixed, MarshalText and MarshalBinary each have an Append form
-// that does not.
+// All types are comparable values with a zero value of zero. The examples
+// below use the default precision of 36 places. The same rules apply at
+// 18 places for N128 and 72 places for N384 and N512. The integer packages
+// document their checked operations separately.
 //
 // # The model
 //
@@ -245,12 +241,12 @@
 // JSON number, and a JSON null leaves the receiver unchanged. MarshalJSONTo
 // writes the same string straight into a jsontext.Encoder without
 // allocating; encoding/json and encoding/json/v2 both use it. MarshalBinary
-// produces a fixed-size form of 32 bytes, 24 for N192 and 16 for N128.
+// writes exactly the size of the type in bytes, as listed above.
 // UnmarshalBinary rejects any input of the wrong length or with a field out
 // of range, and brings the remaining oddities, such as a negative exact zero,
 // to the one representation their value has. The packages under
 // encoding/nsql adapt every type to database/sql, and the encoding/nproto
-// module to protocol buffers.
+// module supports N128, N192, N256 and the four integers.
 //
 // # Formatting
 //
@@ -267,13 +263,11 @@
 // # Platforms
 //
 // The package is pure Go and gives the same results, the same text and the
-// same encodings everywhere. On amd64 and arm64 a value is held as 64-bit
-// words, which Go passes in registers, and the common operations work on
-// those words directly. On every other platform, and wherever the build tag
-// numeric_portable is set, a Numeric or an N192 is held as an array of
-// 32-bit limbs. Either way a Numeric is 32 bytes and an N192 is 24, and each
-// form is held to the same tests. An N128 and the integers are 64-bit words
-// everywhere.
+// same encodings everywhere. N192 and N256 use packed 64-bit words on
+// amd64 and arm64. The numeric_portable build tag selects the reference
+// 32-bit limb implementation used on other platforms. N128 and the
+// integers use 64-bit words everywhere. N384 and N512 use a separate
+// 72-place implementation with 32-bit limbs on every platform.
 //
 // # Concurrency
 //

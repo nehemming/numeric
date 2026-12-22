@@ -2,23 +2,27 @@
 
 ## Unreleased
 
-A review of the whole package for correctness, performance and safety. The
-arithmetic core, the parser and the formatter were rewritten, the default type
-was widened to 36 digits either side of the decimal point, and every operation
-is now checked against `math/big` and against shopspring/decimal. See
-[pull request 1](https://github.com/nehemming/numeric/pull/1) for the review and the
-findings behind each change.
+### Decimal precision and performance
+
+- Added N384 and N512 for intermediate calculations. Widening exact N192 inputs to N384 or N256 inputs to N512 before multiplication preserves the full product. The default `numeric.Numeric` remains N256.
+- Fixed widening of truncated N128 values. Converting to a finer scale now changes `~` to `~~` so later rounding cannot claim unwarranted precision. The same rule applies to the new widths and to typed protobuf conversions.
+- Optimised short products in N128 and N256 on amd64 and arm64. The `numeric_portable` build keeps the reference implementation.
+- Added SQL adapters for the wider decimals. The protobuf v1 schema is unchanged.
+
+The earlier [arithmetic review](https://github.com/nehemming/numeric/pull/1) covers the changes to parsing, formatting and the default width. Tests use `math/big` as a reference and compare N192 and N256 with shopspring/decimal.
 
 ### One package per type, named by size in bits
 
 Each type now has a package of its own, and the packages have the same names
-inside as each other. The parent package `numeric` has every type as an
+inside as each other. The top-level package `numeric` has every type as an
 alias, so a program that used it keeps working once the names below are
 changed.
 
-| Package | Type | In the parent package | What it is |
+| Package | Type | Top-level name | What it is |
 |---|---|---|---|
 | `n256` | `n256.Numeric` | `Numeric`, `N256` | 32 bytes, 36 digits either side of the point |
+| `n384` | `n384.Numeric` | `N384` | 48 bytes, 36 whole digits and 72 fractional places |
+| `n512` | `n512.Numeric` | `N512` | 64 bytes, 72 whole digits and 72 fractional places |
 | `n192` | `n192.Numeric` | `N192` | 24 bytes, 18 digits before the point and 36 after |
 | `n128` | `n128.Numeric` | `N128` | **new**: 16 bytes, 18 digits either side of the point |
 | `i128`, `u128` | `Int`, `UInt` | `I128`, `U128` | **new**: signed and unsigned integers of 128 bits |

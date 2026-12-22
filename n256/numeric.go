@@ -723,9 +723,8 @@ func (n Numeric) Format(f fmt.State, verb rune) {
 	n.v.FormatAs(f, verb, "n256.Numeric")
 }
 
-// FromN192 returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks. An overflow becomes NaN: its magnitude is
-// unknown, and may well be within the wider range.
+// FromN192 returns x as a Numeric. Finite values keep their digits and marks.
+// An overflow becomes NaN because the original magnitude is unknown.
 func FromN192(x n192.Numeric) Numeric { return Numeric{x.Core().Numeric()} }
 
 // N192 returns n as the narrower type of package n192. If the whole part of n
@@ -733,9 +732,10 @@ func FromN192(x n192.Numeric) Numeric { return Numeric{x.Core().Numeric()} }
 // conversion is exact.
 func (n Numeric) N192() n192.Numeric { return n192.FromCore(n.v.N192()) }
 
-// FromN128 returns x as a Numeric. The conversion of a finite value is always
-// exact and keeps its inexact marks. An overflow becomes NaN: its magnitude is
-// unknown, and may well be within the wider range.
+// FromN128 returns x as a Numeric. Finite values keep their digits. A truncated
+// value becomes approximate because its missing digits can span many
+// steps at the new scale.
+// An overflow becomes NaN because the original magnitude is unknown.
 func FromN128(x n128.Numeric) Numeric { return Numeric{x.Core().N192().Numeric()} }
 
 // N128 returns n as the narrower type of package n128. If the whole part of n

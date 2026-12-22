@@ -1,7 +1,7 @@
 // Package nsql adapts the numeric types to database/sql. Each type has an
-// adapter package of its own under this one, named after it: sqln256,
-// sqln192 and sqln128 for the decimals, and sqli128, sqlu128, sqli256 and
-// sqlu256 for the integers. The types in them implement sql.Scanner and
+// adapter package of its own. The decimal adapters are sqln128, sqln192,
+// sqln256, sqln384 and sqln512. The integer adapters are sqli128, sqlu128,
+// sqli256 and sqlu256. Their types implement sql.Scanner and
 // driver.Valuer, so they can be passed straight to Query, Exec and Scan.
 // This package holds what they share: the errors.
 //

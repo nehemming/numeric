@@ -13,14 +13,12 @@ package dec36
 //	         bit 61  approximate: and not merely cut short
 //	         bits 0-59  the first 18 decimals
 //
-// It has no arithmetic of its own. A value is the N192 with the same
-// digits and eighteen zeros after them, and every operation is done on that
-// and the result cut short at the eighteenth decimal place, which gives
-// exactly the result and the marks that arithmetic at eighteen places would:
-// cutting short twice is cutting short once. The methods of package n128 are
-// written that way, around Wide and Narrow128.
+// The reference path uses N192 with eighteen trailing zeros, then cuts
+// the result to eighteen places. Truncating twice toward zero gives the
+// same digits as truncating once. The packed build also has a direct
+// product for exact operands.
 //
-// Two operations cannot be done so, and are here. A truncated value stands
+// Round and Quantize need the original scale. A truncated value stands
 // for its digits and something more, less than a unit in its own last place,
 // which for this type is the eighteenth and not the thirty-sixth. Round and
 // Quantize are the operations that reason from that, so for a truncated
@@ -174,11 +172,13 @@ func strictN128(z *f192, err error, check func() error) (N128, error) {
 	return Narrow128(N192NaN()), err
 }
 
-// N192 returns n as an N192 to be used as one. It is Wide, but for
-// an overflow, which it gives in the form that type has for it. Wide leaves
-// the eighteen further decimals of an overflow as zeros, so that it prints
-// with the digits this type has.
+// N192 converts n to the public 36-place format. A tail smaller than 1e-18
+// can span 10^18 steps at the new scale. Keep the stored digits, but drop
+// the one-step bound. Wide alone is for calculations at N128 precision.
 func (n N128) N192() N192 {
+	if n.truncated() {
+		n.w1 |= n128Approx
+	}
 	v := n.Wide()
 	if n.w0&n128NaN == 0 && n.w1&n128Over != 0 {
 		var l f192

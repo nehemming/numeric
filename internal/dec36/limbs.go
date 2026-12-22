@@ -449,11 +449,33 @@ func mulMag8(z, x, y *[8]uint32) (over, inexact bool) {
 	return over, inexact
 }
 
+// mul18 returns the four base-1e18 digits of a product. With B = 1e18,
+// the factors are a*B+b and c*B+d. The middle column ad+bc+carry is
+// below 2*B*B, so all three reductions meet divRadix2's 2^123 bound.
+func mul18(a, b, c, d uint64) (w, x, y, z uint64) {
+	h0, l0 := bits.Mul64(b, d)
+	h1, l1 := bits.Mul64(a, d)
+	h1, l1 = mulAdd(h1, l1, b, c)
+	h2, l2 := bits.Mul64(a, c)
+	carry, z := divRadix2(h0, l0)
+	l1, c1 := bits.Add64(l1, carry, 0)
+	carry, y = divRadix2(h1+c1, l1)
+	l2, c2 := bits.Add64(l2, carry, 0)
+	w, x = divRadix2(h2+c2, l2)
+	return w, x, y, z
+}
+
 // mul4 is mulMag for the wider width, on double limbs: x3, x2 and y3, y2 are
 // the whole parts, and d5 to d2 the product, most significant first. Each
 // operand limb must be below radix2.
 func mul4(x3, x2, x1, x0, y3, y2, y1, y0 uint64) (d5, d4, d3, d2 uint64, over, inexact bool) {
 	if x0|y0 == 0 {
+		if packed && x3|y3 == 0 {
+			// Both magnitudes fit in 18.18. Their product fits exactly
+			// in 36.36. The portable build retains the full path below.
+			d5, d4, d3, d2 = mul18(x2, x1, y2, y1)
+			return d5, d4, d3, d2, false, false
+		}
 		// Neither operand has more than 18 decimal places: nothing can be
 		// dropped, and five columns remain.
 		h2, l2 := bits.Mul64(x1, y1)

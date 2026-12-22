@@ -34,7 +34,8 @@
 // three decimal messages read each other's bytes: a field can be widened, or
 // narrowed, while older writers are still in use. Narrowing a value that does
 // not fit gives an overflow or an inexact value, as the conversion methods of
-// the types do, and not an error.
+// the types do, and not an error. Widening a truncated N128 to N192 or
+// N256 marks it approximate. N384 and N512 have no v1 message.
 //
 // # The integer messages
 //

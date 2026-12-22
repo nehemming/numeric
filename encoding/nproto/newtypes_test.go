@@ -56,6 +56,9 @@ func TestN128Message(t *testing.T) {
 		}
 		w256, err1 := as256.AsN256()
 		w192, err2 := as192.AsN192()
+		if n.IsTruncated() && (!w192.IsApproximate() || !w256.IsApproximate()) {
+			t.Fatalf("widened N128 %s must be approximate, got %s and %s", n, w192, w256)
+		}
 		if err1 != nil || err2 != nil || w256 != numeric.FromN128(n) || w192 != n192.FromN128(n) {
 			t.Fatalf("%s read wider as %s (%v) and %s (%v)", n, w256, err1, w192, err2)
 		}

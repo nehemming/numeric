@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/nehemming/numeric/internal/dec36"
+	"github.com/nehemming/numeric/internal/dec72"
 	"github.com/nehemming/numeric/n192"
 	"github.com/nehemming/numeric/n256"
+	"github.com/nehemming/numeric/n384"
+	"github.com/nehemming/numeric/n512"
 )
 
 // The public types are generated around the internal ones: every method is a
@@ -159,6 +162,8 @@ func checkForwarding[P, C comparable](t *testing.T, parse func(string) (P, error
 }
 
 func TestPublicTypesForwardEveryMethod(t *testing.T) {
+	checkForwarding(t, n384.FromString, dec72.N384FromString, n384.Numeric.Core, map[string]string{"Numeric": "N256", "FormatAs": "", "Whole": ""})
+	checkForwarding(t, n512.FromString, dec72.N512FromString, n512.Numeric.Core, map[string]string{"Numeric": "N256", "FormatAs": "", "Whole": ""})
 	checkForwarding(t, n256.FromString, dec36.FromString, n256.Numeric.Core, map[string]string{"N192": "N192", "FormatAs": "", "Whole": ""})
 	checkForwarding(t, n192.FromString, dec36.N192FromString, n192.Numeric.Core, map[string]string{"Numeric": "", "FormatAs": "", "Whole": ""})
 }

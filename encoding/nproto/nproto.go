@@ -42,8 +42,8 @@ func (x *N256) Set(n numeric.Numeric) {
 // A value of 24 bytes is read as a numeric.N192 and widened, so that a
 // field can change from N192 to N256 while older writers are still
 // in use. A value of 16 bytes is read as a numeric.N128 and widened in the
-// same way. Widening is exact, except that an overflow of the narrower type
-// becomes NaN, as numeric.N192.Numeric documents.
+// same way. A truncated N128 becomes approximate because its missing
+// digits span many N256 steps. An overflow of either width becomes NaN.
 func (x *N256) AsN256() (numeric.Numeric, error) {
 	b := x.GetValue()
 	switch len(b) {
@@ -89,7 +89,7 @@ func (x *N192) Set(n numeric.N192) {
 // A value of 32 bytes is read as a numeric.Numeric and narrowed. If its whole
 // part needs more than 18 digits the result is an overflow, with a nil error,
 // as numeric.Numeric.N192 documents. A value of 16 bytes is read as a
-// numeric.N128 and widened.
+// numeric.N128 and widened. A truncated N128 becomes approximate.
 func (x *N192) AsN192() (numeric.N192, error) {
 	b := x.GetValue()
 	switch len(b) {

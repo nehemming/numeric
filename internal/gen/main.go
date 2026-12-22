@@ -1,11 +1,5 @@
-// Command gen writes the N192 sources from their Numeric originals, and
-// the storage of both types with the short paths of the arithmetic, which
-// are the same code at two widths.
-//
-// Numeric and N192 differ only in the width of their limb array; every
-// method body is otherwise identical. Rather than maintain two copies by
-// hand, or pay for generics on the hot path, the Numeric file is the single
-// source and this command rewrites its identifiers to produce the other.
+// Command gen derives the decimal APIs and storage from shared sources.
+// Numeric is the source for the methods at each arithmetic width.
 //
 // Run it from the module root with "go generate ./...". With -check it writes
 // nothing and exits non-zero if a generated file is out of date.
@@ -21,14 +15,17 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 )
 
 // target describes one generated file.
 type target struct {
-	src, dst string
-	rules    []rule
-	build    func() []byte // if set, writes dst outright and src only names where from
-	pkg      string        // the package clause, if not the name of dst's directory
+	src, dst     string
+	rules        []rule
+	omit         []string
+	requireMatch bool          // fail if a specialisation no longer matches its source
+	build        func() []byte // if set, writes dst outright and src only names where from
+	pkg          string        // the package clause, if not the name of dst's directory
 }
 
 type rule struct {
@@ -86,39 +83,41 @@ func callOrDoc(from, to string) rule {
 
 // Package-level names gain the type name as a prefix; they are listed before
 // the bare type name so that the type rule cannot touch them afterwards.
-var numericRules = []rule{
-	word("FromString", "N192FromString"),
-	word("FromBytes", "N192FromBytes"),
-	word("MustFromString", "N192MustFromString"),
-	word("FromInt", "N192FromInt"),
-	word("FromFloat64", "N192FromFloat64"),
-	word("ValidateIntRange", "N192ValidateIntRange"),
-	word("ValidateFloatRange", "N192ValidateFloatRange"),
-	word("ParseBytes", "N192ParseBytes"),
-	callOrDoc("Parse", "N192Parse"),
-	callOrDoc("One", "N192One"),
-	callOrDoc("NaN", "N192NaN"),
-	callOrDoc("Sum", "N192Sum"),
-	callOrDoc("Avg", "N192Avg"),
-	word("Zero", "N192Zero"),
-	word("Numeric", "N192"),
-	word("f256", "f192"),
-	word("f256FromInt", "f192FromInt"),
+func numericRules(bits string) []rule {
+	typ, limbs := "N"+bits, "f"+bits
+	rules := []rule{
+		word("FromString", typ+"FromString"),
+		word("FromBytes", typ+"FromBytes"),
+		word("MustFromString", typ+"MustFromString"),
+		word("FromInt", typ+"FromInt"),
+		word("FromFloat64", typ+"FromFloat64"),
+		word("ValidateIntRange", typ+"ValidateIntRange"),
+		word("ValidateFloatRange", typ+"ValidateFloatRange"),
+		word("ParseBytes", typ+"ParseBytes"),
+		callOrDoc("Parse", typ+"Parse"),
+		callOrDoc("One", typ+"One"),
+		callOrDoc("NaN", typ+"NaN"),
+		callOrDoc("Sum", typ+"Sum"),
+		callOrDoc("Avg", typ+"Avg"),
+		word("Zero", typ+"Zero"),
+		word("Numeric", typ),
+		word("f256", limbs),
+		word("f256FromInt", limbs+"FromInt"),
+	}
+	if bits != "192" {
+		rules = append(rules, text("36 places", "72 places"), text("as 36.", "as 72."))
+	}
+	return rules
 }
 
 var targets = []target{
 	{src: "internal/gen/fast.go", dst: "internal/dec36/fast.go", build: fastSource},
 	{src: "internal/gen/store.go", dst: "internal/dec36/store_words.go", build: wordsSource},
 	{src: "internal/gen/store.go", dst: "internal/dec36/store_limbs.go", build: limbsSource},
-	{src: "internal/dec36/numeric.go", dst: "internal/dec36/n192.go", rules: numericRules},
-	{src: "encoding/nsql/sqln256/sql.go", dst: "encoding/nsql/sqln192/sql.go", rules: []rule{
-		word("n256", "n192"),
-		word("sqln256", "sqln192"),
-	}},
-	{src: "encoding/nsql/sqln256/sql_test.go", dst: "encoding/nsql/sqln192/sql_test.go", pkg: "sqln192_test", rules: []rule{
-		word("n256", "n192"),
-		word("sqln256", "sqln192"),
-	}},
+	{src: "internal/dec36/numeric.go", dst: "internal/dec36/n192.go", rules: numericRules("192")},
+	{src: "internal/gen/store.go", dst: "internal/dec72/store_wide.go", build: wideSource},
+	{src: "internal/dec36/numeric.go", dst: "internal/dec72/n384.go", rules: numericRules("384")},
+	{src: "internal/dec36/numeric.go", dst: "internal/dec72/n512.go", rules: numericRules("512")},
 	{src: "n128/example_test.go", dst: "n192/example_test.go", pkg: "n192_test", rules: []rule{
 		text("numeric/n128", "numeric/n192"), text("n128.", "n192."), text("// Output: 16\n", "// Output: 24\n"),
 	}},
@@ -143,26 +142,29 @@ var targets = []target{
 	{src: "encoding/nsql/sqli128/sql_test.go", dst: "encoding/nsql/sqli256/sql_test.go", pkg: "sqli256_test", rules: []rule{text("i128", "i256")}},
 	{src: "encoding/nsql/sqli128/sql.go", dst: "encoding/nsql/sqlu256/sql.go", rules: append([]rule{text("i128", "u256")}, unsignedSQL...)},
 	{src: "encoding/nsql/sqli128/sql_test.go", dst: "encoding/nsql/sqlu256/sql_test.go", pkg: "sqlu256_test", rules: append([]rule{text("i128", "u256")}, unsignedSQL...)},
-	{src: "encoding/nsql/sqln256/sql.go", dst: "encoding/nsql/sqln128/sql.go", rules: []rule{
-		word("n256", "n128"),
-		word("sqln256", "sqln128"),
-	}},
-	{src: "encoding/nsql/sqln256/sql_test.go", dst: "encoding/nsql/sqln128/sql_test.go", pkg: "sqln128_test", rules: []rule{
-		word("n256", "n128"),
-		word("sqln256", "sqln128"),
-	}},
 }
 
-// allTargets lists every generated file: the fixed ones above, the top
-// package, and the two files of each public type package.
+// allTargets lists the arithmetic sources before their public wrappers.
 func allTargets() []target {
 	all := append([]target{}, targets...)
+	all = append(all, wideKernel()...)
 	all = append(all, target{src: "internal/gen/public.go", dst: "types.go", build: rootSource})
 	all = append(all, target{src: "internal/gen/public.go", dst: "types_forward_test.go", build: rootForwardTest})
 	for _, d := range decimals {
+		if d.pkg != "n256" {
+			for _, file := range []string{"sql.go", "sql_test.go"} {
+				src := "encoding/nsql/sqln256/" + file
+				pkg := "sql" + d.pkg
+				if strings.HasSuffix(file, "_test.go") {
+					pkg += "_test"
+				}
+				all = append(all, target{src: src, dst: strings.Replace(src, "n256", d.pkg, 1), pkg: pkg,
+					rules: []rule{word("n256", d.pkg), word("sqln256", "sql"+d.pkg)}})
+			}
+		}
 		all = append(all,
 			target{src: d.source, dst: d.pkg + "/numeric.go", build: func() []byte { return decimalSource(d) }},
-			target{src: "internal/" + d.impl + "/band.go", dst: d.pkg + "/band.go", build: func() []byte { return bandSource(d) }},
+			target{src: "internal/dec36/band.go", dst: d.pkg + "/band.go", build: func() []byte { return bandSource(d) }},
 			target{src: "internal/gen/public.go", dst: d.pkg + "/doc.go", build: func() []byte { return docSource(d) }},
 		)
 	}
@@ -176,6 +178,13 @@ func generate(t target) ([]byte, error) {
 	src, err := os.ReadFile(t.src)
 	if err != nil {
 		return nil, err
+	}
+
+	if len(t.omit) > 0 {
+		src, err = omitFunctions(src, t.omit)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Everything up to and including the package clause is replaced. A file
@@ -192,6 +201,9 @@ func generate(t target) ([]byte, error) {
 	}
 
 	for _, r := range t.rules {
+		if t.requireMatch && !r.re.Match(body) {
+			return nil, fmt.Errorf("%s: missing pattern %s for %s", t.src, r.re, t.dst)
+		}
 		head, body = r.apply(head), r.apply(body)
 	}
 

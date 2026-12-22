@@ -1,7 +1,6 @@
 // Package convert takes whole numbers between the decimal types and the
-// integer types. The decimal types give and take a whole number as a sign
-// and two parts below 1e18, the number being hi * 1e18 + lo; this package
-// turns that into each integer type and back.
+// integer types. The 18- and 36-place decimals and N384 use two parts
+// below 1e18. N512 uses four parts, handled separately in wide.go.
 package convert
 
 import (
@@ -62,7 +61,7 @@ func ToI256(neg bool, hi, lo uint64) (v i256.Int, ok bool) {
 }
 
 // FromU128 returns v as a sign and two parts. fits is false if v is 1e36 or
-// more, which no decimal type holds.
+// more.
 func FromU128(v u128.UInt) (neg bool, hi, lo uint64, fits bool) {
 	hi, lo, fits = parts(v)
 	return false, hi, lo, fits

@@ -27,3 +27,8 @@ func Narrow128(v N192) N128 {
 	}
 	return N128{w0, w1}
 }
+
+// Mul uses the N192 reference path and truncates to 18 places.
+func (n N128) Mul(m N128) N128 {
+	return Narrow128(n.Wide().Mul(m.Wide()))
+}

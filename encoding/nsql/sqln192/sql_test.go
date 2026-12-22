@@ -19,7 +19,7 @@ import (
 )
 
 // This file is the test of every decimal adapter: it is written for values
-// that each of the three types holds, and generated for the others.
+// that each decimal type holds, and generated for the others.
 
 // column is what the four adapter types have in common.
 type column interface {
@@ -41,8 +41,8 @@ var columns = []struct {
 	{"NullNumericStr", func() column { return &sqln192.NullNumericStr{} }, false, true},
 }
 
-// tooPrecise has one more decimal place than any of the types holds.
-const tooPrecise = "0.1234567890123456789012345678901234567"
+// tooPrecise is smaller than a single step of any decimal type.
+const tooPrecise = "1e-73"
 
 func TestScanAndValue(t *testing.T) {
 	for _, c := range columns {

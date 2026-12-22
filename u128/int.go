@@ -1,12 +1,12 @@
 // Package u128 is an unsigned integer of 128 bits, held in 16 bytes with no
 // pointers.
 //
-// Arithmetic is checked: Add, Sub, Mul and the rest return the result and
-// whether it is the true one, so a result out of range cannot pass
-// unnoticed. When it is not, the result is the true one wrapped to 128
-// bits, as Go's own integers wrap. The Wrapping methods give that result
-// alone, for code that wants it. Division by zero does not panic: it gives
-// zero and false.
+// Each 64-bit word holds one base-2^64 digit. The application chooses
+// the unit, such as cents or a token's smallest denomination.
+//
+// Add, Sub and Mul return the result and a flag indicating whether it
+// fits. On overflow they return the low 128 bits and false. The Wrapping
+// methods return those bits directly. Division by zero returns zero and false.
 //
 // Nothing allocates except the methods that must return a new string, byte
 // slice or big.Int, and each of the first two has an Append form that does

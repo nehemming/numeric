@@ -346,8 +346,13 @@ func TestDigits(t *testing.T) {
 func TestSpecialValuesFollowTheWiderType(t *testing.T) {
 	for _, sx := range specials {
 		x, wx := must(t, sx), n192.MustFromString(sx)
-		if n192.FromN128(x) != wx || wx.N128() != x || n256.FromN128(x).N128() != x && !x.HasOverflow() {
-			t.Errorf("%s converts to %s and back to %s", x, n192.FromN128(x), wx.N128())
+		wantWide := wx
+		if x.IsTruncated() {
+			// The original tail spans 10^18 steps of the wider type.
+			wantWide = n192.MustFromString("~" + sx)
+		}
+		if n192.FromN128(x) != wantWide || wx.N128() != x || n256.FromN128(x) != n256.FromN192(wantWide) {
+			t.Errorf("widening %s gives %s and %s", x, n192.FromN128(x), n256.FromN128(x))
 		}
 		same := func(op string, got n128.Numeric, want n192.Numeric) {
 			t.Helper()
@@ -408,8 +413,30 @@ func TestSpecialValuesFollowTheWiderType(t *testing.T) {
 	}
 }
 
+func TestWidenTruncated(t *testing.T) {
+	// 1/3 and 1/6 both have a nonzero tail beyond place 18. A wider
+	// decimal cannot recover it, even when rounded back to 18 places.
+	for _, x := range []n128.Numeric{
+		n128.FromInt(1).Div(n128.FromInt(3)),
+		n128.FromInt(-1).Div(n128.FromInt(6)),
+		n128.MustFromString("1e-19"), n128.MustFromString("-1e-19"),
+	} {
+		mid, wide := n192.FromN128(x), n256.FromN128(x)
+		want := "~" + x.String()
+		if mid.String() != want || wide.String() != want || wide != n256.FromN192(mid) {
+			t.Errorf("widened %s to %s and %s, want %s", x, mid, wide, want)
+		}
+		for _, places := range []int{18, 19, 36} {
+			if !mid.Round(places, n192.RoundHalfEven).IsApproximate() ||
+				!wide.Round(places, n256.RoundHalfEven).IsApproximate() {
+				t.Errorf("widened %s claims a definite answer at %d places", x, places)
+			}
+		}
+	}
+}
+
 func TestConversions(t *testing.T) {
-	// Up: always exact. Down: cut short at eighteen places, and out of
+	// Up: exact for exact inputs. Down: cut short at eighteen places, and out of
 	// range above eighteen digits.
 	x := must(t, "-123456789012345678.123456789012345678")
 	if got := n192.FromN128(x); got.String() != x.String() || !got.IsExact() {
