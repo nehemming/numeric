@@ -9,9 +9,9 @@ Numeric brings **fixed-point decimals and checked integers** to Go. Use it to ca
 
 ## Features
 
+- **Pure Go with no external dependencies.** The core module uses only the Go standard library.
 - **Zero heap allocations** for core arithmetic, comparisons and rounding. [Allocation tests](alloc_external_test.go) check this across the public API.
-- **Fast decimal arithmetic.** In a [multiplication benchmark](checks/README.md#individual-operations) on an Apple M4 Pro, N256 took 4.59 ns per operation and shopspring/decimal took 20.76 ns. Both produced the same exact result.
-- **Pure Go.** The core module uses only the standard library and includes optimised paths for amd64 and arm64.
+- **Fast decimal arithmetic.** Numeric includes optimised paths for amd64 and arm64. In [our benchmarks](#performance) on an Apple M4 Pro, N256 addition took 2.11 ns and multiplication took 4.22 ns per operation.
 - **Predictable memory use.** [Five decimals and four integers](#choosing-a-type) occupy 16 to 64 bytes per value, with no pointers.
 - **Visible precision loss.** Decimals flag discarded digits and overflow. Checked integers return an `ok` flag.
 - **Precise rounding.** Choose from [seven rounding modes](#rounding), round to significant digits or use `Quantize` for tick sizes.
@@ -151,7 +151,7 @@ For example, `numeric.Parse` and `numeric.N256Parse` both call `n256.Parse`. `nu
 
 Yes, when the inputs and intermediate results fit and the rounding rules match your application. Check the unit of account, the largest product or running total, and the number of fractional digits needed before rounding.
 
-[shopspring/decimal](https://github.com/shopspring/decimal) offers arbitrary-precision decimal arithmetic with a scale that can vary by value. It's a good fit when you cannot bound the number of digits in advance. Numeric is optimised for predictable storage and allocation-free arithmetic within known limits.
+[shopspring/decimal](https://github.com/shopspring/decimal) is a good fit when precision needs to grow with the calculation or the scale varies by value. We use its arbitrary-precision arithmetic as an [independent reference](checks/README.md) for testing Numeric. When the range and scale are known in advance, Numeric offers fixed-size storage and allocation-free core arithmetic.
 
 **Fiat amounts.** N128 stores amounts in [JPY (0 decimal places), USD (2) and KWD (3)](https://docs.adyen.com/development-resources/currency-codes) exactly when expressed in major units with magnitude below 10<sup>18</sup>. For example, calculate a fee in dollars with N128, round it to cents under your settlement policy and record the signed cent count with I128.
 
