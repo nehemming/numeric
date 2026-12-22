@@ -1,0 +1,78 @@
+name: CI - Retry unstarted jobs
+
+# GitHub sometimes has no machine to give a job, most often a macOS one. It
+# then cancels the job after about fifteen minutes in the queue, before any
+# step has run, and marks the whole run as failed. No setting makes it wait
+# longer. This workflow starts such jobs again, so that a run only stays red
+# for a reason in the code.
+#
+# It acts only when every job that did not pass was cancelled before it was
+# given a machine. A job that ran and failed, a run somebody cancelled and a
+# job stopped part way through are all left as they are.
+
+on:
+  workflow_run:
+    workflows:
+      - "CI - Test and Lint"
+    types:
+      - completed
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Retry jobs that were never started
+    # The first attempt of a run starts this, and the loop below sees to the
+    # later ones, so that two copies never work on the same run.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: write
+    concurrency:
+      group: retry-${{ github.event.workflow_run.id }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      # How many times to start the unstarted jobs again.
+      RETRIES: "3"
+    steps:
+      - name: Start unstarted jobs again
+        run: |
+          # "retry" when the latest attempt failed only because jobs were
+          # cancelled with no machine; otherwise the reason to stop.
+          verdict() {
+            conclusion=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.conclusion // .status')
+            if [ "$conclusion" != "failure" ]; then
+              echo "the run is $conclusion"
+              return
+            fi
+            gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" --jq '
+              [.jobs[]] as $jobs
+              | ($jobs | map(select(.conclusion == "failure" or .conclusion == "timed_out")) | length) as $failed
+              | ($jobs | map(select(.conclusion == "cancelled" and (.runner_name // "") != "")) | length) as $stopped
+              | ($jobs | map(select(.conclusion == "cancelled" and (.runner_name // "") == "")) | length) as $unstarted
+              | if $failed > 0 then "\($failed) job(s) ran and failed"
+                elif $stopped > 0 then "\($stopped) job(s) were cancelled after they started"
+                elif $unstarted == 0 then "no job was left unstarted"
+                else "retry" end'
+          }
+
+          n=0
+          while [ "$n" -lt "$RETRIES" ]; do
+            v=$(verdict)
+            if [ "$v" != "retry" ]; then
+              echo "Nothing to retry: $v."
+              exit 0
+            fi
+            n=$((n + 1))
+            echo "Retry $n of $RETRIES: starting the unstarted jobs again."
+            gh run rerun "$RUN_ID" --repo "$REPO" --failed
+            sleep 60
+            gh run watch "$RUN_ID" --repo "$REPO" --interval 60 > /dev/null || true
+          done
+          echo "After $RETRIES retries: $(verdict)."
