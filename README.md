@@ -467,3 +467,31 @@ Keep arithmetic allocation-free, preserve decimal marks and integer range checks
 ## License
 
 [MIT](LICENSE)
+
+## Third-party material
+
+The core module is the project's own work under the MIT licence and uses only the Go standard library. The project also draws on the following, each credited here.
+
+### Dependencies
+
+No dependency's code is copied into this repository. Go fetches each one under the licence its authors chose, shown here as each module's own licence file gives it at the version in the `go.mod` that names it.
+
+| Needed for | Module | Licence |
+|---|---|---|
+| The core module | none | |
+| [`encoding/nproto`](encoding/nproto/README.md) | `google.golang.org/protobuf` | BSD 3-Clause, with the patent grant in its `PATENTS` file |
+| [`encoding/nproto`](encoding/nproto/README.md) | `google.golang.org/genproto` | Apache-2.0 |
+| The [`checks`](checks/README.md) module | `github.com/shopspring/decimal` | MIT |
+
+`encoding/nproto` reads and writes Google's `google.type.Decimal` message through `genproto`, which holds the Go code generated from Google's schema. A program built with `encoding/nproto` includes those two modules, and their licences then apply to that program alongside this one.
+
+### Published algorithms
+
+The division code is written from two published descriptions.
+
+- D. E. Knuth, *The Art of Computer Programming, Volume 2: Seminumerical Algorithms*, 3rd edition, Addison-Wesley, section 4.3.1, Algorithm D.
+- P. Barrett, "Implementing the Rivest Shamir and Adleman Public Key Encryption Algorithm on a Standard Digital Signal Processor", *Advances in Cryptology: CRYPTO '86*, Lecture Notes in Computer Science, Springer, pp. 311-323, [doi:10.1007/3-540-47721-7_24](https://doi.org/10.1007/3-540-47721-7_24). Division by 10<sup>18</sup> uses its reduction.
+
+### Names
+
+Google, Apple, Go and the other product and company names in this documentation belong to their owners and are used only to identify them. This project is independent and is not endorsed by any of them.
