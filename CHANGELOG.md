@@ -7,7 +7,9 @@
 - Added N384 and N512 for intermediate calculations. Widening exact N192 inputs to N384 or N256 inputs to N512 before multiplication preserves the full product. The default `numeric.Numeric` remains N256.
 - Fixed widening of truncated N128 values. Converting to a finer scale now changes `~` to `~~` so later rounding cannot claim unwarranted precision. The same rule applies to the new widths and to typed protobuf conversions.
 - Optimised short products in N128 and N256 on amd64 and arm64. The `numeric_portable` build keeps the reference implementation.
-- Added SQL adapters for the wider decimals. The protobuf v1 schema is unchanged.
+- Added SQL adapters for the wider decimals.
+- Added `numeric.v1.N384` and `numeric.v1.N512` protobuf messages, with `NewN384`, `AsN384`, `NewN512`, `AsN512` and Decimal conversions in `encoding/nproto`. The v1 schema gains these two messages and no others change.
+- Added `MarshalJSONTo` to the integer types, `i128`, `u128`, `i256` and `u256`, so they write JSON straight into an encoder as the decimal types do.
 
 The earlier [arithmetic review](https://github.com/nehemming/numeric/pull/1) covers the changes to parsing, formatting and the default width. Tests use `math/big` as a reference and compare N192 and N256 with shopspring/decimal.
 

@@ -16,6 +16,7 @@ package sqli256
 
 import (
 	"database/sql/driver"
+	"encoding/json/jsontext"
 	"fmt"
 	"io"
 
@@ -131,6 +132,16 @@ func (iv NullIntVal) Format(f fmt.State, verb rune) {
 		return
 	}
 	iv.Int.Format(f, verb)
+}
+
+// MarshalJSONTo implements json.MarshalerTo of encoding/json/v2, which
+// encoding/json also prefers to MarshalJSON. An invalid value is JSON null.
+// Without this, the Int it embeds would supply its own method and write 0.
+func (iv NullIntVal) MarshalJSONTo(enc *jsontext.Encoder) error {
+	if !iv.Valid {
+		return enc.WriteToken(jsontext.Null)
+	}
+	return iv.Int.MarshalJSONTo(enc)
 }
 
 // MarshalJSON implements json.Marshaler. An invalid value is JSON null.

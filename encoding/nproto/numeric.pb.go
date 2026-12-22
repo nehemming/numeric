@@ -454,6 +454,124 @@ func (x *U256) GetValue() []byte {
 	return nil
 }
 
+// N384 is a signed decimal number with up to 36 digits before the decimal
+// point and exactly 72 after it.
+//
+// value is 48 bytes: twelve unsigned 32-bit integers ("limbs"), each written
+// big-endian, most significant limb first, laid out as for N256. Limbs 0 to 3
+// are the whole part and limbs 4 to 11 the fraction, so the value is
+//
+//	(limb0*10^27 + limb1*10^18 + limb2*10^9 + limb3)
+//	  + (limb4*10^63 + ... + limb11) / 10^72
+//
+// The flags are the top bits of limbs 0 to 4, with the meanings given for
+// N256, and the top bit of limbs 5 to 11 is always zero. A truncated value is
+// cut short at the 72nd decimal place. An empty value is zero.
+//
+// N384 is not a widening of N256. Its fraction begins at a different limb, so
+// the two cannot be read as one another. A reader must reject a value of any
+// other length, as it must reject everything N256 rejects.
+type N384 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The value in the layout described above: 48 bytes, or empty for zero.
+	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *N384) Reset() {
+	*x = N384{}
+	mi := &file_numeric_v1_numeric_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *N384) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*N384) ProtoMessage() {}
+
+func (x *N384) ProtoReflect() protoreflect.Message {
+	mi := &file_numeric_v1_numeric_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use N384.ProtoReflect.Descriptor instead.
+func (*N384) Descriptor() ([]byte, []int) {
+	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *N384) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// N512 is a signed decimal number with up to 72 digits before the decimal
+// point and exactly 72 after it.
+//
+// value is 64 bytes: sixteen unsigned 32-bit integers ("limbs"), each written
+// big-endian, most significant limb first, laid out as for N256. Limbs 0 to 7
+// are the whole part and limbs 8 to 15 the fraction. The flags are the top bits
+// of limbs 0 to 4, with the meanings given for N256, and the top bit of limbs
+// 5 to 15 is always zero. A truncated value is cut short at the 72nd decimal
+// place. An empty value is zero.
+//
+// As for N384, a reader must reject a value of any other length.
+type N512 struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The value in the layout described above: 64 bytes, or empty for zero.
+	Value         []byte `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *N512) Reset() {
+	*x = N512{}
+	mi := &file_numeric_v1_numeric_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *N512) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*N512) ProtoMessage() {}
+
+func (x *N512) ProtoReflect() protoreflect.Message {
+	mi := &file_numeric_v1_numeric_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use N512.ProtoReflect.Descriptor instead.
+func (*N512) Descriptor() ([]byte, []int) {
+	return file_numeric_v1_numeric_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *N512) GetValue() []byte {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
 var File_numeric_v1_numeric_proto protoreflect.FileDescriptor
 
 const file_numeric_v1_numeric_proto_rawDesc = "" +
@@ -473,6 +591,10 @@ const file_numeric_v1_numeric_proto_rawDesc = "" +
 	"\x04I256\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
 	"\x04U256\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
+	"\x04N384\x12\x14\n" +
+	"\x05value\x18\x01 \x01(\fR\x05value\"\x1c\n" +
+	"\x04N512\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\fR\x05valueB5Z3github.com/nehemming/numeric/encoding/nproto;nprotob\x06proto3"
 
 var (
@@ -487,7 +609,7 @@ func file_numeric_v1_numeric_proto_rawDescGZIP() []byte {
 	return file_numeric_v1_numeric_proto_rawDescData
 }
 
-var file_numeric_v1_numeric_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_numeric_v1_numeric_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_numeric_v1_numeric_proto_goTypes = []any{
 	(*N256)(nil), // 0: numeric.v1.N256
 	(*N192)(nil), // 1: numeric.v1.N192
@@ -496,6 +618,8 @@ var file_numeric_v1_numeric_proto_goTypes = []any{
 	(*U128)(nil), // 4: numeric.v1.U128
 	(*I256)(nil), // 5: numeric.v1.I256
 	(*U256)(nil), // 6: numeric.v1.U256
+	(*N384)(nil), // 7: numeric.v1.N384
+	(*N512)(nil), // 8: numeric.v1.N512
 }
 var file_numeric_v1_numeric_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -516,7 +640,7 @@ func file_numeric_v1_numeric_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numeric_v1_numeric_proto_rawDesc), len(file_numeric_v1_numeric_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
