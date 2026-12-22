@@ -110,9 +110,6 @@ func scanNumeric(value any, into string, plain bool) (num n512.Numeric, err erro
 	}()
 	switch v := value.(type) {
 	case int64:
-		if err := n512.ValidateIntRange(v); err != nil {
-			return n512.NaN(), err
-		}
 		return n512.FromInt(v), nil
 	case float64:
 		if err := n512.ValidateFloatRange(v); err != nil {

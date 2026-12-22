@@ -110,9 +110,6 @@ func scanNumeric(value any, into string, plain bool) (num n384.Numeric, err erro
 	}()
 	switch v := value.(type) {
 	case int64:
-		if err := n384.ValidateIntRange(v); err != nil {
-			return n384.NaN(), err
-		}
 		return n384.FromInt(v), nil
 	case float64:
 		if err := n384.ValidateFloatRange(v); err != nil {

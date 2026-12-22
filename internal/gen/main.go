@@ -105,7 +105,7 @@ func numericRules(bits string) []rule {
 		word("f256FromInt", limbs+"FromInt"),
 	}
 	if bits != "192" {
-		rules = append(rules, text("36 places", "72 places"), text("as 36.", "as 72."))
+		rules = append(wideNumericRules(), rules...)
 	}
 	return rules
 }
@@ -116,8 +116,8 @@ var targets = []target{
 	{src: "internal/gen/store.go", dst: "internal/dec36/store_limbs.go", build: limbsSource},
 	{src: "internal/dec36/numeric.go", dst: "internal/dec36/n192.go", rules: numericRules("192")},
 	{src: "internal/gen/store.go", dst: "internal/dec72/store_wide.go", build: wideSource},
-	{src: "internal/dec36/numeric.go", dst: "internal/dec72/n384.go", rules: numericRules("384")},
-	{src: "internal/dec36/numeric.go", dst: "internal/dec72/n512.go", rules: numericRules("512")},
+	{src: "internal/dec36/numeric.go", dst: "internal/dec72/n384.go", requireMatch: true, rules: numericRules("384")},
+	{src: "internal/dec36/numeric.go", dst: "internal/dec72/n512.go", requireMatch: true, rules: numericRules("512")},
 	{src: "n128/example_test.go", dst: "n192/example_test.go", pkg: "n192_test", rules: []rule{
 		text("numeric/n128", "numeric/n192"), text("n128.", "n192."), text("// Output: 16\n", "// Output: 24\n"),
 	}},
@@ -158,8 +158,16 @@ func allTargets() []target {
 				if strings.HasSuffix(file, "_test.go") {
 					pkg += "_test"
 				}
+				rules := []rule{word("n256", d.pkg), word("sqln256", "sql"+d.pkg)}
+				if file == "sql.go" && d.whole >= 19 {
+					// Every int64 fits, so scan it directly.
+					rules = append([]rule{text(`if err := n256.ValidateIntRange(v); err != nil {
+			return n256.NaN(), err
+		}
+		`, "")}, rules...)
+				}
 				all = append(all, target{src: src, dst: strings.Replace(src, "n256", d.pkg, 1), pkg: pkg,
-					rules: []rule{word("n256", d.pkg), word("sqln256", "sql"+d.pkg)}})
+					requireMatch: true, rules: rules})
 			}
 		}
 		all = append(all,
@@ -201,7 +209,7 @@ func generate(t target) ([]byte, error) {
 	}
 
 	for _, r := range t.rules {
-		if t.requireMatch && !r.re.Match(body) {
+		if t.requireMatch && !r.re.Match(body) && !r.re.Match(head) {
 			return nil, fmt.Errorf("%s: missing pattern %s for %s", t.src, r.re, t.dst)
 		}
 		head, body = r.apply(head), r.apply(body)

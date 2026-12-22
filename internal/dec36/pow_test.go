@@ -564,3 +564,14 @@ func TestWideSumCarryRipple(t *testing.T) {
 		t.Errorf("a total far beyond the range = %s, want a positive overflow", z)
 	}
 }
+
+// If 0 < p < 1, then 1/p has no finite upper bound. Retry with
+// more precision instead of attempting to divide by the lower bound.
+func TestPowerReciprocalOpenBound(t *testing.T) {
+	var lo, hi, q, r [wideWhole + fracLimbs]uint32
+	hi[wideWhole-1] = 1
+	var z f256
+	if st := powRecip(z[:], lo[:], hi[:], q[:], r[:], false); st != powUnsure {
+		t.Errorf("open reciprocal bound: status %d", st)
+	}
+}

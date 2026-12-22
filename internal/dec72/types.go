@@ -5,8 +5,6 @@ package dec72
 
 import "github.com/nehemming/numeric/internal/dec36"
 
-const packed = false
-
 type (
 	f384 [12]uint32
 	f512 [16]uint32

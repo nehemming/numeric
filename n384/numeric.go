@@ -238,8 +238,7 @@ func Avg(vals ...Numeric) Numeric {
 	return Numeric{dec72.N384Avg(cores(vals)...)}
 }
 
-// ValidateIntRange returns an error wrapping ErrIntegerOutOfRange if i cannot
-// be held by a Numeric.
+// ValidateIntRange always returns nil. Numeric represents every int64 exactly.
 func ValidateIntRange(i int64) error {
 	return dec72.N384ValidateIntRange(i)
 }

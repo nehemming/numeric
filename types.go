@@ -820,8 +820,7 @@ func N384Avg(vals ...N384) N384 {
 	return n384.Avg(vals...)
 }
 
-// N384ValidateIntRange returns an error wrapping ErrIntegerOutOfRange if i cannot
-// be held by a N384.
+// N384ValidateIntRange always returns nil. N384 represents every int64 exactly.
 func N384ValidateIntRange(i int64) error {
 	return n384.ValidateIntRange(i)
 }
@@ -980,8 +979,7 @@ func N512Avg(vals ...N512) N512 {
 	return n512.Avg(vals...)
 }
 
-// N512ValidateIntRange returns an error wrapping ErrIntegerOutOfRange if i cannot
-// be held by a N512.
+// N512ValidateIntRange always returns nil. N512 represents every int64 exactly.
 func N512ValidateIntRange(i int64) error {
 	return n512.ValidateIntRange(i)
 }

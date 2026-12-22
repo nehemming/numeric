@@ -139,40 +139,17 @@ func N384Sum(vals ...N384) N384 {
 // The total is accumulated exactly, so the mean of values near the top of the
 // range is correct even though their sum is out of range.
 func N384Avg(vals ...N384) N384 {
-	// Exact values whose running total stays exact and in range have that
-	// total as their sum, and it is all that need be divided. Anything else
-	// is added up again in full. The running total is only worth keeping
-	// where it saves unpacking every value.
-	var total N384
-	plain := packed
-	for i := 0; plain && i < len(vals); i++ {
-		total = total.add(vals[i])
-		plain = total.flags()&(flagNaN|flagOver|flagInexact) == 0
-	}
 	var acc wideSum
-	var v f384
-	if plain {
-		total.unpack(&v)
-		acc.add(v[:])
-	} else {
-		for i := range vals {
-			vals[i].unpack(&v)
-			acc.add(v[:])
-		}
+	for i := range vals {
+		acc.add(vals[i].s.z[:])
 	}
 	var z f384
 	acc.avg(z[:], len(vals))
 	return z.pack()
 }
 
-// N384ValidateIntRange returns an error wrapping ErrIntegerOutOfRange if i cannot
-// be held by a N384.
-func N384ValidateIntRange(i int64) error {
-	if n := N384FromInt(i); n.HasOverflow() {
-		return fmt.Errorf("%w: %d", ErrIntegerOutOfRange, i)
-	}
-	return nil
-}
+// N384ValidateIntRange always returns nil. N384 represents every int64 exactly.
+func N384ValidateIntRange(i int64) error { return nil }
 
 // N384ValidateFloatRange returns an error wrapping ErrFloatOutOfRange if f is NaN,
 // infinite, or too large to be held by a N384.

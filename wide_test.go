@@ -28,6 +28,7 @@ type wideDecimal[T any] interface {
 	Quantize(T, numeric.RoundMode) T
 	Float64() float64
 	IsExact() bool
+	IsNaN() bool
 	IsNegative() bool
 	HasOverflow() bool
 	MarshalBinary() ([]byte, error)
@@ -231,4 +232,57 @@ func ExampleN512FromN256() {
 	result := product.Div(numeric.N512MustFromString("1e18")).N256()
 	fmt.Println(result, result.IsExact())
 	// Output: 100000000000000000000000000000000 true
+}
+
+func TestWideResultFlags(t *testing.T) {
+	t.Run("N384", func(t *testing.T) { checkWideFlags(t, 36, n384.MustFromString, n384.Sum, n384.Avg) })
+	t.Run("N512", func(t *testing.T) { checkWideFlags(t, 72, n512.MustFromString, n512.Sum, n512.Avg) })
+}
+
+func checkWideFlags[T wideDecimal[T]](t *testing.T, whole int, p func(string) T, sum, avg func(...T) T) {
+	t.Helper()
+	maxText := strings.Repeat("9", whole) + "." + strings.Repeat("9", 72)
+	maxVal, unit := p(maxText), p("1e-72")
+	over, under := p("<1"), p("-<1")
+	check := func(name string, got, want T) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: got %s, want %s", name, got, want)
+		}
+	}
+
+	// Only the discarded tail distinguishes these two sides of a tie.
+	check("half down", p("2.5").Round(0, numeric.RoundHalfDown), p("2"))
+	check("above half", p("2.5"+strings.Repeat("0", 71)+"1").Round(0, numeric.RoundHalfDown), p("3"))
+	check("last place tie unknown", p("~-0").Round(72, numeric.RoundHalfEven), p("~~-0"))
+	check("directed last place", p("~0").Round(72, numeric.RoundCeiling), unit)
+	check("carry out of last place", p("~"+maxText).Round(72, numeric.RoundAway), over)
+	check("carry to whole part", p("0."+strings.Repeat("9", 72)).Round(71, numeric.RoundHalfUp), p("1"))
+	check("rounding past maximum", maxVal.Round(2, numeric.RoundHalfUp), over)
+	check("odd tick tie unknown", p("~1e-72").Quantize(p("3e-72"), numeric.RoundHalfEven), p("~~0"))
+	check("tick past maximum", maxVal.Quantize(p("1"), numeric.RoundCeiling), over)
+
+	half := fmt.Sprintf("5e%d", whole-1)
+	check("tie at half the limit", p(half).Round(-whole, numeric.RoundHalfEven), p("0"))
+	check("tail above half the limit", p("~"+half).Round(-whole, numeric.RoundHalfEven), over)
+	check("past whole range", over.Round(-whole-1, numeric.RoundTowards), p("NaN"))
+	check("adding past limit", maxVal.Add(unit), over)
+	check("negative carry", p("-"+maxText).Add(p("-1e-72")), under)
+	check("overflow times 1.1", over.Mul(p("1.1")), over)
+	check("overflow times marked billion", over.Mul(p("~1e9")), p("~<1"))
+
+	// A single discarded tail survives cancellation. On a change of sign
+	// the magnitude must be reduced by one unit before truncating.
+	nines := strings.Repeat("9", 72)
+	check("negative tail", sum(p("1"), p("~-1")), p("~-0"))
+	check("positive difference", sum(p("2"), p("~-1")), p("~0."+nines))
+	check("negative difference", sum(p("-2"), p("~1")), p("~-0."+nines))
+	check("sum overflow", sum(maxVal, unit), over)
+	check("opposite overflows", sum(over, under), p("NaN"))
+	check("two overflows offset by one finite amount", sum(over, over, p("-1")), over)
+	check("possible cancellation", sum(over, p("~-0")), p("NaN"))
+	check("all negative overflows", avg(under, under), under)
+	check("unknown average", avg(under, p("1")), p("NaN"))
+	check("square with discarded digits", unit.Pow(2), p("~0"))
+	check("square of truncated zero", p("~-0").Pow(2), p("~0"))
 }

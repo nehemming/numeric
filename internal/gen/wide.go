@@ -8,6 +8,27 @@ import (
 	"slices"
 )
 
+// wideNumericRules specialises the two operations whose implementations
+// depend on the storage layout or the number of whole digits. Both wide
+// types store limbs directly, and even the smaller has 36 whole digits.
+func wideNumericRules() []rule {
+	return []rule{
+		text("36 places", "72 places"), text("as 36.", "as 72."),
+		{re: regexp.MustCompile(`(?ms)^func Avg\(vals \.\.\.Numeric\) Numeric \{.*?^}`), with: `func Avg(vals ...Numeric) Numeric {
+	var acc wideSum
+	for i := range vals {
+		acc.add(vals[i].s.z[:])
+	}
+	var z f256
+	acc.avg(z[:], len(vals))
+	return z.pack()
+}`},
+		{re: regexp.MustCompile(`(?ms)^// ValidateIntRange .*?^func ValidateIntRange\(i int64\) error \{.*?^}`),
+			with: `// ValidateIntRange always returns nil. Numeric represents every int64 exactly.
+func ValidateIntRange(i int64) error { return nil }`},
+	}
+}
+
 // wideKernel specialises the reference implementation at generation time.
 // The 36-place packages never import dec72. Their work areas, storage and
 // arithmetic stay independent of the extra widths.
@@ -24,7 +45,16 @@ func wideKernel() []target {
 				text("maxLimbs   = 8", "maxLimbs   = 16"),
 			}
 		case "format":
-			t.rules = []rule{text("(fr[1]|fr[2]|fr[3])&valMask == 0", "isZeroMag(fr[1:])")}
+			t.rules = []rule{
+				text("(fr[1]|fr[2]|fr[3])&valMask == 0", "isZeroMag(fr[1:])"),
+				// An int64 needs at most three limbs. Both types have at least four.
+				text("sets z to v, or to an overflow if z cannot hold it.", "sets z to v. Every int64 fits."),
+				text(`if k < 0 {
+			setOverflow(z, f)
+			return
+		}
+		`, ""),
+			}
 		case "parse":
 			t.omit = []string{"narrowerLimit"}
 		case "pow":

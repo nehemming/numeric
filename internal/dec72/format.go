@@ -358,7 +358,7 @@ func toInt64(x []uint32) (v int64, ok bool) {
 	return int64(u), true
 }
 
-// fromInt64 sets z to v, or to an overflow if z cannot hold it.
+// fromInt64 sets z to v. Every int64 fits.
 func fromInt64(z []uint32, v int64) {
 	clear(z)
 	u := uint64(v)
@@ -368,10 +368,6 @@ func fromInt64(z []uint32, v int64) {
 		f = flagNeg
 	}
 	for k := len(z) - fracLimbs - 1; u != 0; k-- {
-		if k < 0 {
-			setOverflow(z, f)
-			return
-		}
 		q := u / radix
 		z[k] = uint32(u - q*radix)
 		u = q
