@@ -246,7 +246,7 @@
 // of range, and brings the remaining oddities, such as a negative exact zero,
 // to the one representation their value has. The packages under
 // encoding/nsql adapt every type to database/sql, and the encoding/nproto
-// module supports N128, N192, N256 and the four integers.
+// module supports every type: N128, N192, N256, N384, N512 and the four integers.
 //
 // # Formatting
 //

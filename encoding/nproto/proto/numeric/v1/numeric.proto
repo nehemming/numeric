@@ -155,3 +155,41 @@ message U256 {
   // 32 bytes, or empty for zero.
   bytes value = 1;
 }
+
+// N384 is a signed decimal number with up to 36 digits before the decimal
+// point and exactly 72 after it.
+//
+// value is 48 bytes: twelve unsigned 32-bit integers ("limbs"), each written
+// big-endian, most significant limb first, laid out as for N256. Limbs 0 to 3
+// are the whole part and limbs 4 to 11 the fraction, so the value is
+//
+//	(limb0*10^27 + limb1*10^18 + limb2*10^9 + limb3)
+//	  + (limb4*10^63 + ... + limb11) / 10^72
+//
+// The flags are the top bits of limbs 0 to 4, with the meanings given for
+// N256, and the top bit of limbs 5 to 11 is always zero. A truncated value is
+// cut short at the 72nd decimal place. An empty value is zero.
+//
+// N384 is not a widening of N256. Its fraction begins at a different limb, so
+// the two cannot be read as one another. A reader must reject a value of any
+// other length, as it must reject everything N256 rejects.
+message N384 {
+  // The value in the layout described above: 48 bytes, or empty for zero.
+  bytes value = 1;
+}
+
+// N512 is a signed decimal number with up to 72 digits before the decimal
+// point and exactly 72 after it.
+//
+// value is 64 bytes: sixteen unsigned 32-bit integers ("limbs"), each written
+// big-endian, most significant limb first, laid out as for N256. Limbs 0 to 7
+// are the whole part and limbs 8 to 15 the fraction. The flags are the top bits
+// of limbs 0 to 4, with the meanings given for N256, and the top bit of limbs
+// 5 to 15 is always zero. A truncated value is cut short at the 72nd decimal
+// place. An empty value is zero.
+//
+// As for N384, a reader must reject a value of any other length.
+message N512 {
+  // The value in the layout described above: 64 bytes, or empty for zero.
+  bytes value = 1;
+}

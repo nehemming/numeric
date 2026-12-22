@@ -381,7 +381,7 @@ fmt.Println(asks[0].Price.StringFixed(2), asks[0].Qty) // 100.10 14
 | JSON | All nine types write strings such as `{"price":"42.42","qty":"3"}` and accept bare numbers. Decimal decoding accepts marks. JSON `null` leaves an existing decimal unchanged. |
 | Binary storage | `MarshalBinary` and `AppendBinary` write a portable, fixed-size encoding. `UnmarshalBinary` validates the input. The package READMEs describe each memory layout and wire format. |
 | SQL | [`encoding/nsql`](encoding/nsql/README.md) provides `database/sql` adapters for numeric and text columns, including nullable values. |
-| Protocol buffers | [`encoding/nproto`](encoding/nproto/README.md) supports N128, N192, N256 and the four integers in a separate module. Its binary messages preserve marks at the same width. Its `google.type.Decimal` adapters require exact values. |
+| Protocol buffers | [`encoding/nproto`](encoding/nproto/README.md) supports every type: N128, N192, N256, N384, N512 and the four integers, in a separate module. Its binary messages preserve marks at the same width. Its `google.type.Decimal` adapters require exact values. |
 
 ## Proof and limits
 

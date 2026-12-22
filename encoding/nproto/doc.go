@@ -35,7 +35,11 @@
 // narrowed, while older writers are still in use. Narrowing a value that does
 // not fit gives an overflow or an inexact value, as the conversion methods of
 // the types do, and not an error. Widening a truncated N128 to N192 or
-// N256 marks it approximate. N384 and N512 have no v1 message.
+// N256 marks it approximate.
+//
+// N384 and N512 are the same kind of message, with 48 and 64 bytes, NewN384 and
+// AsN384, and NewN512 and AsN512. They are not widenings of N256: their fraction
+// starts at a different limb, so a reader must reject any other length.
 //
 // # The integer messages
 //

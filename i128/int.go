@@ -23,6 +23,7 @@
 package i128
 
 import (
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"math"
@@ -478,6 +479,15 @@ func (x Int) MarshalJSON() ([]byte, error) {
 	b[0] = '"'
 	b, _ = x.AppendText(b)
 	return append(b, '"'), nil
+}
+
+// MarshalJSONTo implements json.MarshalerTo of encoding/json/v2. Both that
+// package and encoding/json call it in preference to MarshalJSON. It writes
+// the same JSON string, straight into the encoder's buffer.
+func (x Int) MarshalJSONTo(enc *jsontext.Encoder) error {
+	b := append(enc.AvailableBuffer(), '"')
+	b, _ = x.AppendText(b)
+	return enc.WriteValue(append(b, '"'))
 }
 
 // UnmarshalJSON implements json.Unmarshaler. It reads a JSON string or a

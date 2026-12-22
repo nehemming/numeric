@@ -1,6 +1,6 @@
 # Numeric for Protocol Buffers
 
-Use `github.com/nehemming/numeric/encoding/nproto` to send [N128, N192, N256 and the four integer types](../../README.md#choosing-a-type) in a protobuf message. This is a separate Go module so applications using only Numeric's core types need no protobuf dependency.
+Use `github.com/nehemming/numeric/encoding/nproto` to send [N128, N192, N256, N384, N512 and the four integer types](../../README.md#choosing-a-type) in a protobuf message. This is a separate Go module so applications using only Numeric's core types need no protobuf dependency.
 
 To try the examples from a checkout, run the following command from the repository root. The [module file](go.mod) points to the local Numeric source.
 
@@ -8,7 +8,7 @@ To try the examples from a checkout, run the following command from the reposito
 (cd encoding/nproto && go test -run '^Example' ./...)
 ```
 
-The v1 schema has no N384 or N512 message. When you use those types for an intermediate calculation, round and narrow the result to a supported width and check `IsExact()` before sending it.
+N384 and N512 have their own messages, `numeric.v1.N384` and `numeric.v1.N512`, with the same helpers as the narrower types: `NewN384` and `AsN384`, `NewN512` and `AsN512`, and the Decimal conversions. They are not widenings of N256, and a reader must reject any length other than 48 or 64 bytes. Use them when a value needs the precision the wider type keeps.
 
 Choose the representation that matches your readers.
 
@@ -66,6 +66,8 @@ Each message stores the output of `AppendBinary` in a `bytes` field. The sizes b
 | `numeric.v1.U128` | `u128.UInt` | 16 bytes | `NewU128` | `AsU128` |
 | `numeric.v1.I256` | `i256.Int` | 32 bytes | `NewI256` | `AsI256` |
 | `numeric.v1.U256` | `u256.UInt` | 32 bytes | `NewU256` | `AsU256` |
+| `numeric.v1.N384` | `n384.Numeric` | 48 bytes | `NewN384` | `AsN384` |
+| `numeric.v1.N512` | `n512.Numeric` | 64 bytes | `NewN512` | `AsN512` |
 
 - A nil message or empty payload reads as zero. Check for `nil` first if the field's presence matters.
 - A successful decode can return a marked decimal. Check `IsExact()` if the application requires an ordinary number.
@@ -73,7 +75,7 @@ Each message stores the output of `AppendBinary` in a `bytes` field. The sizes b
 
 ### Changing widths
 
-Decimal readers accept payloads of all three decimal widths. Narrowing can mark truncation or overflow without returning an error. An overflow from N128 or N192 becomes NaN when widened to N256. [Widening a truncated N128](../../README.md#conversions) keeps the digits and changes the mark from `~` to `~~`.
+Decimal readers accept payloads of the three narrower decimal widths. Narrowing can mark truncation or overflow without returning an error. An overflow from N128 or N192 becomes NaN when widened to N256. [Widening a truncated N128](../../README.md#conversions) keeps the digits and changes the mark from `~` to `~~`.
 
 Integer readers accept either integer width with the same signedness. Narrowing a value that does not fit returns an error wrapping `numeric.ErrIntegerOutOfRange`. The payload does not identify signedness, so both sides must agree on it.
 
