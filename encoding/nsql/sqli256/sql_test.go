@@ -145,3 +145,21 @@ func TestEncodings(t *testing.T) {
 		t.Errorf("gob read back as %+v (%v)", fromGob, err)
 	}
 }
+
+// MarshalJSON writes JSON null for an invalid value, and the number as a JSON
+// string otherwise. encoding/json/v2 calls MarshalJSONTo instead, so this
+// checks the method on its own.
+func TestNullIntValMarshalJSON(t *testing.T) {
+	for _, tc := range []struct {
+		in   sqli256.NullIntVal
+		want string
+	}{
+		{sqli256.NullIntVal{}, "null"},
+		{sqli256.NullIntVal{Int: i256.MustFromString("42"), Valid: true}, `"42"`},
+	} {
+		got, err := tc.in.MarshalJSON()
+		if err != nil || string(got) != tc.want {
+			t.Errorf("MarshalJSON(%+v) = %s, %v; want %s", tc.in, got, err, tc.want)
+		}
+	}
+}
