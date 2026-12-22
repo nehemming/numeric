@@ -240,6 +240,12 @@ jobs:
       - name: Run tests on the portable storage
         run: go test -tags numeric_portable ./...
 
+      # The protocol buffer module is a module of its own, with its own
+      # go.mod, and so is not part of the runs above.
+      - name: Run the protocol buffer module's tests
+        working-directory: encoding/nproto
+        run: go test ./...
+
   checks:
     name: Check Tests
     runs-on: ubuntu-latest
