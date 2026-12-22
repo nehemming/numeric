@@ -43,15 +43,31 @@ jobs:
     steps:
       - name: Start unstarted jobs again
         run: |
+          # Asks GitHub, and asks again if it answers with an error. Only a
+          # good answer is passed on.
+          api() {
+            for try in 1 2 3; do
+              if answer=$(gh api "$@" 2> /dev/null); then
+                printf '%s\n' "$answer"
+                return 0
+              fi
+              sleep 20
+            done
+            return 1
+          }
+
           # "retry" when the latest attempt failed only because jobs were
           # cancelled with no machine; otherwise the reason to stop.
           verdict() {
-            conclusion=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.conclusion // .status')
+            if ! conclusion=$(api "repos/$REPO/actions/runs/$RUN_ID" --jq '.conclusion // .status'); then
+              echo "GitHub did not answer"
+              return
+            fi
             if [ "$conclusion" != "failure" ]; then
               echo "the run is $conclusion"
               return
             fi
-            gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" --jq '
+            api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" --jq '
               [.jobs[]] as $jobs
               | ($jobs | map(select(.conclusion == "failure" or .conclusion == "timed_out")) | length) as $failed
               | ($jobs | map(select(.conclusion == "cancelled" and (.runner_name // "") != "")) | length) as $stopped
@@ -59,7 +75,7 @@ jobs:
               | if $failed > 0 then "\($failed) job(s) ran and failed"
                 elif $stopped > 0 then "\($stopped) job(s) were cancelled after they started"
                 elif $unstarted == 0 then "no job was left unstarted"
-                else "retry" end'
+                else "retry" end' || echo "GitHub did not answer"
           }
 
           n=0
