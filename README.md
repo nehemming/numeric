@@ -209,12 +209,16 @@ The table measures repeated operations on fixed inputs. Other N256 workloads ill
 - [Banding](#banding) 1,000 price levels into ticks of 0.25 took **10.7 µs sorted** and **72.2 µs shuffled** with a reusable output slice.
 - `String` took **24.78 ns** and allocated once. Use `AppendText`, `AppendFixed` or `AppendBinary` with enough spare capacity to reuse storage.
 
-Run the benchmarks from the repository root. The [comparison module](checks/README.md) also measures end-to-end calculations with `float64`, shopspring/decimal and Numeric, including how rounding affects the answers.
+Run the benchmarks from the repository root.
 
 ```sh
 go test -p 1 -run '^$' -bench . -benchmem -benchtime 250ms -count 3 \
     . ./internal/dec36 ./n128 ./i128 ./u128 ./i256 ./u256
 ```
+
+### Benchmarks with shopspring/decimal
+
+The [side-by-side tables](checks/README.md#individual-operations) show time and heap allocations for shopspring/decimal, N192 and N256 on the same inputs. The [complete calculations](checks/README.md#complete-calculations) also include `float64` and show how precision and rounding affect the results.
 
 ## Reading decimals
 
@@ -444,7 +448,8 @@ The argument above establishes properties of the fixed-point model. The tests ch
 - [Decimal arithmetic](internal/dec36/oracle_test.go) for N192 and N256, [N128](n128/oracle_test.go) and [N384 and N512](wide_test.go) use `math/big` references. [Mark tests](internal/dec36/marks_test.go) sample possible true values inside truncation intervals and check chains of operations.
 - [Multiplication tests](internal/dec36/mul18_test.go) compare the stored digits and flags of N128 and N256 products with independent calculations.
 - The [integer tests](i128/int_test.go) check results, wrapping and range flags against `big.Int`. [Conversion tests](convert_test.go) cover changes of width and representation.
-- The [checks module](checks/README.md) uses shopspring/decimal as an independent reference for N192 and N256. The [allocation tests](alloc_external_test.go) exercise the public API.
+- We [cross-check N192 and N256 against shopspring/decimal](checks/README.md#what-the-tests-verify) on 150,000 generated input pairs per type in a full run. The tests cover arithmetic, six rounding modes, comparisons, formatting and conversions. They apply each type's range and precision to the reference results to check the stored digits and flags.
+- The [allocation tests](alloc_external_test.go) exercise the public API.
 
 ```sh
 go test ./...
