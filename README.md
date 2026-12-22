@@ -5,15 +5,23 @@
 [![codecov](https://codecov.io/gh/nehemming/numeric/branch/main/graph/badge.svg?token=5QUT0XZIUS)](https://codecov.io/gh/nehemming/numeric)
 [![License](https://img.shields.io/github/license/nehemming/numeric)](https://github.com/nehemming/numeric/blob/main/LICENSE)
 
-Numeric is a pure Go library for **fixed-point decimal arithmetic and checked integer arithmetic**. Use decimal amounts for prices, rates and fees, signed integers for ledger entries in cents, and unsigned integers for counts and token balances.
+Numeric brings **fixed-point decimals and checked integers** to Go. Use it to calculate fees, total a ledger or price an order book when you know the range and precision your calculations need.
 
-When you know the range and precision your calculations need, Numeric keeps memory use predictable. Each value occupies **16 to 64 bytes** and contains no pointers. Core arithmetic makes **zero heap allocations**. Decimals flag lost digits and overflow. Checked integer operations return an `ok` flag.
+## Features
+
+- **Zero heap allocations** for core arithmetic, comparisons and rounding. [Allocation tests](alloc_external_test.go) check this across the public API.
+- **Fast decimal arithmetic.** In a [multiplication benchmark](checks/README.md#individual-operations) on an Apple M4 Pro, N256 took 4.59 ns per operation and shopspring/decimal took 20.76 ns. Both produced the same exact result.
+- **Pure Go.** The core module uses only the standard library and includes optimised paths for amd64 and arm64.
+- **Predictable memory use.** [Five decimals and four integers](#choosing-a-type) occupy 16 to 64 bytes per value, with no pointers.
+- **Visible precision loss.** Decimals flag discarded digits and overflow. Checked integers return an `ok` flag.
+- **Precise rounding.** Choose from [seven rounding modes](#rounding), round to significant digits or use `Quantize` for tick sizes.
+- **Exact intermediate products.** [Widen two exact N256 inputs to N512](#using-a-wider-intermediate) to keep every digit of their product.
 
 [Quick start](#quick-start) · [Choosing a type](#choosing-a-type) · [Performance](#performance) · [Rounding](#rounding) · [Result flags](#inexact-results-overflow-and-nan) · [Proof and limits](#proof-and-limits) · [API reference](https://pkg.go.dev/github.com/nehemming/numeric)
 
 ## Quick start
 
-Install with Go 1.27 or later. The core module uses only the standard library.
+Install with Go 1.27 or later.
 
 ```sh
 go get github.com/nehemming/numeric
