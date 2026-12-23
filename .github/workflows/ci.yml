@@ -121,8 +121,10 @@ jobs:
         os:
           - ubuntu-latest # amd64
           - ubuntu-24.04-arm # arm64
-          - macos-latest # arm64
           - windows-latest # amd64
+          # macOS is left out. GitHub's hosted macOS machines were too often
+          # unavailable, and a job that is never started fails the run. The
+          # Linux runner above covers arm64.
         storage: [words, limbs]
         include:
           - storage: words

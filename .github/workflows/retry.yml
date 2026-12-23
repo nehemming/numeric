@@ -1,6 +1,6 @@
 name: CI - Retry unstarted jobs
 
-# GitHub sometimes has no machine to give a job, most often a macOS one. It
+# GitHub sometimes has no machine to give a job. It
 # then cancels the job after about fifteen minutes in the queue, before any
 # step has run, and marks the whole run as failed. No setting makes it wait
 # longer. This workflow starts such jobs again, so that a run only stays red

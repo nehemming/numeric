@@ -12,6 +12,7 @@
 - Added `MarshalJSONTo` to the integer types, `i128`, `u128`, `i256` and `u256`, so they write JSON straight into an encoder as the decimal types do.
 - Fixed `StringFixed` and `AppendFixed` of an N128 overflow, which wrote the limit of N192 with 36 decimal places. They now write the limit of N128 with 18, as `String` does.
 - Added a third-party section to the README: the licence of each dependency of `encoding/nproto` and `checks`, references for the published division algorithms, and a note on the names used. The licence's copyright line now reads 2025-2026.
+- CI no longer runs on macOS. GitHub's hosted macOS machines were too often unavailable, which failed runs whose tests had not run. Linux arm64 still covers the arm64 code, and Linux amd64 and Windows are unchanged.
 
 The earlier [arithmetic review](https://github.com/nehemming/numeric/pull/1) covers the changes to parsing, formatting and the default width. Tests use `math/big` as a reference and compare N192 and N256 with shopspring/decimal.
 
