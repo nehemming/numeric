@@ -11,6 +11,14 @@ on:
       - main
   workflow_dispatch:
 
+# A new push to a pull request stops the run of the push before it, so
+# that machines are not spent on code that has already been replaced. A run
+# on main or on a tag is in a group of its own, so it neither waits for
+# another nor is stopped by one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   test:
     name: Run Tests and Lint
@@ -18,10 +26,10 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version: stable
           token: ${{ secrets.GITHUB_TOKEN }} # ensures auth to private modules
@@ -29,7 +37,7 @@ jobs:
       # The linters and their settings are in .golangci.yml, which is in the
       # golangci-lint v2 format and needs v7 or later of this action.
       - name: Lint
-        uses: golangci/golangci-lint-action@v8
+        uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14
 
@@ -68,7 +76,7 @@ jobs:
         run: go test -race -tags numeric_portable ./...
 
       - name: Lint the portable storage
-        uses: golangci/golangci-lint-action@v8
+        uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14
           args: --build-tags numeric_portable
@@ -91,7 +99,7 @@ jobs:
           done
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@v7
         with:
           files: coverage.out,coverage-limbs.out,encoding/nproto/coverage.out
           disable_search: true
@@ -129,8 +137,8 @@ jobs:
     env:
       TAGS: ${{ matrix.tags }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
 
@@ -194,14 +202,14 @@ jobs:
       GOARCH: ${{ matrix.arch }}
       CGO_ENABLED: "0"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
 
       - name: Set up emulation
         if: matrix.arch != '386'
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
         with:
           platforms: ${{ matrix.arch }}
 
@@ -229,8 +237,8 @@ jobs:
     env:
       GOTOOLCHAIN: local
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -254,13 +262,13 @@ jobs:
       run:
         working-directory: checks
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
 
       - name: Lint
-        uses: golangci/golangci-lint-action@v8
+        uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14
           working-directory: checks
@@ -276,13 +284,13 @@ jobs:
       run:
         working-directory: encoding/nproto
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
 
       - name: Lint
-        uses: golangci/golangci-lint-action@v8
+        uses: golangci/golangci-lint-action@v9
         with:
           version: v2.14
           working-directory: encoding/nproto
