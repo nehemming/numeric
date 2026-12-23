@@ -28,7 +28,7 @@ jobs:
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       actions: write
     concurrency:
@@ -39,7 +39,7 @@ jobs:
       REPO: ${{ github.repository }}
       RUN_ID: ${{ github.event.workflow_run.id }}
       # How many times to start the unstarted jobs again.
-      RETRIES: "3"
+      RETRIES: "6"
     steps:
       - name: Start unstarted jobs again
         run: |
